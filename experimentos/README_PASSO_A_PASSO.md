@@ -116,11 +116,11 @@ Cada protocolo tem um YAML pronto. Antes de treinar, confira o recorte de dados 
 
 ```bash
 # Relatório de instâncias e filtros de cada etapa (dry-run, não treina)
-python ../../src/treinar_unsloth.py --datasets 04_treinar_d1.yaml
+python ../../src/treinar.py --datasets 04_treinar_d1.yaml
 ```
 
 ```bash
-python ../../src/treinar_unsloth.py --treinar 04_treinar_d1.yaml
+python ../../src/treinar.py --treinar 04_treinar_d1.yaml
 ```
 
 Para treinos longos, use `tmux` (ver [README.md](./README.md#execução-em-background-tmux--nohup))

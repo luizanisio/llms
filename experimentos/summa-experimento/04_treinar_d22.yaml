@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_d22.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_d22.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_d22.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_d22.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Protocolo D22)
@@ -22,7 +22,7 @@
 #           d22 vs d19 (gating de LR vs congelamento real com fronteiras).
 # Ambiente: H100 80GB (1 GPU via Slurm)
 # Requisito: código com suporte ao modo FUSÃO (Plano_codificacao_fusao.md +
-#            src/treinar_unsloth_unfreeze_fusao.md)
+#            src/treinar_unfreeze_fusao.md)
 #
 # NOTAS:
 # - unfreeze com tipo "lora" é PERMITIDO no modo fundido (gating de adapters;

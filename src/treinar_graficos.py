@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Módulo de gráficos para treinamento Unsloth.
+Módulo de gráficos do treinamento (loss, tokens, eficiência e hardware).
 
 Contém classes especializadas para geração de gráficos de:
 - Estatísticas de tokens (boxplots)
@@ -14,7 +14,7 @@ Contém classes especializadas para geração de gráficos de:
 import os
 import json
 from typing import Dict, List, Optional, Any
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 
 logger = get_logger(__name__)
 

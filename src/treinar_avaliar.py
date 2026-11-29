@@ -7,7 +7,7 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 Script de Avaliação, Inferência e Exportação de modelos LLM treinados.
 
 Uso:
-    python treinar_unsloth_avaliar.py [CONFIG.yaml] [AÇÃO] [OPÇÕES]
+    python treinar_avaliar.py [CONFIG.yaml] [AÇÃO] [OPÇÕES]
 
 * Se CONFIG.yaml for omitido, exibe menu interativo para seleção do arquivo.
 * Se nenhuma ação for informada, exibe menu interativo de ações.
@@ -44,25 +44,24 @@ from datetime import datetime
 import torch
 
 from lbds.core.util import UtilEnv, Util
-from treinar_unsloth_logging import get_logger, configurar_logging, log_separador, log_bloco
+from treinar_logging import get_logger, configurar_logging, log_separador, log_bloco
 from lbds.core.print_utils import print_cores, exibir_menu_opcoes
-from treinar_unsloth_util import (
+from treinar_util import (
     YamlTreinamento, FORMATO_SAIDA_JSON
 )
-from treinar_unsloth_actions import (
+from treinar_actions import (
     _exibir_cabecalho_modelo,
     _verificar_modelo_treinado,
     _verificar_checkpoints_existem,
     _perguntar_confirmacao,
 )
-from treinar_unsloth_export import (
+from treinar_export import (
     _perguntar_subsets_predict,
     executar_merge,
 )
 from treinar_realizar_predicoes import (
     UtilPredicaoHF,
     UtilPredicaoVLLM,
-    UtilPredicaoUnsloth,
     UtilPredicaoOllama,
 )
 
@@ -281,7 +280,7 @@ def gerar_graficos_estatisticos(yaml_config, silencioso: bool = False,
     Returns:
         Caminho do relatório gerado ou None se não havia dados suficientes.
     """
-    from treinar_unsloth_graficos import GraficoTreinamento, GraficoEficiencia, GraficoHardware
+    from treinar_graficos import GraficoTreinamento, GraficoEficiencia, GraficoHardware
 
     report_dir = yaml_config.treinamento_dir
     os.makedirs(report_dir, exist_ok=True)
@@ -517,7 +516,7 @@ def executar_info(yaml_path: str) -> None:
     """
     import io
     import contextlib
-    from treinar_unsloth import LLMsTrainer
+    from treinar import LLMsTrainer
     
     # Carrega config com validação de caminhos para permitir resolver max_seq_length
     try:
@@ -666,7 +665,7 @@ def executar_stats(yaml_path: str) -> None:
     Args:
         yaml_path: Caminho para o arquivo YAML de configuração
     """
-    from treinar_unsloth_report import GeradorRelatorio
+    from treinar_report import GeradorRelatorio
     
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -775,7 +774,7 @@ def executar_stats(yaml_path: str) -> None:
 
     # Gera Gráfico de Tokens
     if dados_grafico:
-        from treinar_unsloth_graficos import GraficoTokens
+        from treinar_graficos import GraficoTokens
         
         nome_arquivo_grafico = "stats_tokens_boxplot.png"
         boxplot_path = os.path.join(report_dir, nome_arquivo_grafico)
@@ -820,7 +819,6 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
 
     import importlib.util
     vllm_ok    = importlib.util.find_spec("vllm")    is not None
-    unsloth_ok = importlib.util.find_spec("unsloth") is not None
 
     ollama_ok = False
     ollama_base_ok = False
@@ -849,7 +847,7 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
             pass
 
     # --- Detecta tipo de modelo treinado (LoRA, full ou nenhum) ---
-    from treinar_unsloth_actions import _detectar_tipo_modelo_saida
+    from treinar_actions import _detectar_tipo_modelo_saida
     tipo_modelo = _detectar_tipo_modelo_saida(yaml_config.modelo.saida)
     tem_modelo = bool(tipo_modelo)
 
@@ -878,7 +876,7 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
         return '' if disponivel else 'cinza'
 
     def _sufixos(*pares) -> str:
-        """Inline sub-options: [(label, ok), ...] → ' (Xu:⚡, Yv:🚀)'"""
+        """Inline sub-options: [(label, ok), ...] → ' (Yv:🚀)'"""
         ativos = [label for label, ok in pares if ok]
         return f" ({', '.join(ativos)})" if ativos else ""
 
@@ -909,31 +907,31 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
         ('2',  'stats', 'Relatório estatístico (tokens, loss, hardware) com gráficos'),
         ('---', '<azul>📂 PREDIÇÕES (exporta todos os IDs do subset):</azul>'),
         ('3',  'predict',
-         f'Predições: modelo TREINADO{_sufixos(("3u:⚡unsloth", unsloth_ok), ("3v:🚀vLLM", vllm_ok))}',
+         f'Predições: modelo TREINADO{_sufixos(("3v:🚀vLLM", vllm_ok))}',
          _cor(tem_modelo)),
         ('3o', 'predict-ollama',
          f'Predições: 🦙 {_nome_ollama}{_ollama_nota}',
          _cor(_ollama_disp)),
         ('4',  'predict-base',
-         f'Predições: modelo BASE{_sufixos(("4u:⚡unsloth", unsloth_ok), ("4v:🚀vLLM", vllm_ok))}'),
+         f'Predições: modelo BASE{_sufixos(("4v:🚀vLLM", vllm_ok))}'),
         ('4o', 'predict-base-ollama',
          f'Predições BASE: 🦙 {_nome_ollama_base}{_ollama_base_nota}',
          _cor(_ollama_base_disp)),
         ('---', '<azul>🔍 INFERÊNCIA INTERATIVA (N exemplos):</azul>'),
         ('5',  'modelo',
-         f'Inferência: modelo TREINADO{_sufixos(("5u:⚡unsloth", unsloth_ok), ("5v:🚀vLLM", vllm_ok))}',
+         f'Inferência: modelo TREINADO{_sufixos(("5v:🚀vLLM", vllm_ok))}',
          _cor(tem_modelo)),
         ('5o', 'modelo-ollama',
          f'Inferência: 🦙 {_nome_ollama}{_ollama_nota}',
          _cor(_ollama_disp)),
         ('6',  'modelo-base',
-         f'Inferência: modelo BASE{_sufixos(("6u:⚡unsloth", unsloth_ok), ("6v:🚀vLLM", vllm_ok))}'),
+         f'Inferência: modelo BASE{_sufixos(("6v:🚀vLLM", vllm_ok))}'),
         ('6o', 'modelo-base-ollama',
          f'Inferência BASE: 🦙 {_nome_ollama_base}{_ollama_base_nota}',
          _cor(_ollama_base_disp)),
         ('---', '<azul>📦 EXPORTAÇÃO DATASET (todos os itens do dataset carregado):</azul>'),
         ('7',  'predict-dataset',
-         f'Dataset: modelo BASE{_sufixos(("7u:⚡unsloth", unsloth_ok), ("7v:🚀vLLM", vllm_ok))}'),
+         f'Dataset: modelo BASE{_sufixos(("7v:🚀vLLM", vllm_ok))}'),
         ('7o', 'predict-dataset-ollama',
          f'Dataset: 🦙 {_nome_ollama_base}{_ollama_base_nota}',
          _cor(_ollama_base_disp)),
@@ -949,8 +947,6 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
     notas = []
     if not tem_modelo:
         notas.append("🔒 Opções 3, 5, 8 desabilitadas: nenhum modelo treinado encontrado na pasta de saída.")
-    if not unsloth_ok:
-        notas.append("⚡ unsloth não instalado. Use 'pip install unsloth' para ativar opções ⚡.")
     if not vllm_ok:
         notas.append("🚀 vLLM não instalado. Use 'pip install vllm' para ativar opções 🚀.")
     if not ollama_ok and not ollama_base_ok:
@@ -975,23 +971,18 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
         '1':  'info',                 'info':                 'info',
         '2':  'stats',                'stats':                'stats',
         '3':  'predict',              'predict':              'predict',
-        '3u': 'predict-unsloth',      'predict-unsloth':      'predict-unsloth',
         '3v': 'predict-vllm',         'predict-vllm':         'predict-vllm',
         '3o': 'predict-ollama',       'predict-ollama':       'predict-ollama',
         '4':  'predict-base',         'predict-base':         'predict-base',
-        '4u': 'predict-base-unsloth', 'predict-base-unsloth': 'predict-base-unsloth',
         '4v': 'predict-base-vllm',    'predict-base-vllm':    'predict-base-vllm',
         '4o': 'predict-base-ollama',  'predict-base-ollama':  'predict-base-ollama',
         '5':  'modelo',               'modelo':               'modelo',
-        '5u': 'modelo-unsloth',       'modelo-unsloth':       'modelo-unsloth',
         '5v': 'modelo-vllm',          'modelo-vllm':          'modelo-vllm',
         '5o': 'modelo-ollama',        'modelo-ollama':        'modelo-ollama',
         '6':  'modelo-base',          'modelo-base':          'modelo-base',
-        '6u': 'modelo-base-unsloth',  'modelo-base-unsloth':  'modelo-base-unsloth',
         '6v': 'modelo-base-vllm',     'modelo-base-vllm':     'modelo-base-vllm',
         '6o': 'modelo-base-ollama',   'modelo-base-ollama':   'modelo-base-ollama',
         '7':  'predict-dataset',              'predict-dataset':              'predict-dataset',
-        '7u': 'predict-dataset-unsloth',      'predict-dataset-unsloth':      'predict-dataset-unsloth',
         '7v': 'predict-dataset-vllm',         'predict-dataset-vllm':         'predict-dataset-vllm',
         '7o': 'predict-dataset-ollama',       'predict-dataset-ollama':       'predict-dataset-ollama',
         '8':  'merge',                'merge':                'merge',  'export': 'merge',
@@ -1012,8 +1003,8 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
         acao = mapa_acoes.get(escolha)
 
         # --- Guards de disponibilidade ---
-        _requer_modelo = ('predict', 'predict-unsloth', 'predict-vllm',
-                          'modelo',  'modelo-unsloth',  'modelo-vllm', 'merge')
+        _requer_modelo = ('predict', 'predict-vllm',
+                          'modelo',  'modelo-vllm', 'merge')
         if acao in _requer_modelo and not tem_modelo:
             logger.warning("⚠️  Opção indisponível: nenhum modelo treinado encontrado na pasta de saída.")
             return None
@@ -1022,13 +1013,6 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
                         'predict-dataset-vllm')
         if acao in _requer_vllm and not vllm_ok:
             logger.warning("⚠️  Opção indisponível: vLLM não está instalado.")
-            return None
-
-        _requer_unsloth = ('predict-unsloth', 'predict-base-unsloth',
-                           'modelo-unsloth',  'modelo-base-unsloth',
-                           'predict-dataset-unsloth')
-        if acao in _requer_unsloth and not unsloth_ok:
-            logger.warning("⚠️  Opção indisponível: unsloth não está instalado.")
             return None
 
         _requer_ollama = ('predict-ollama', 'modelo-ollama')
@@ -1075,8 +1059,8 @@ def _executar_acao_avaliar(acao: str, yaml_path: str, usar_base: bool = False,
     exibe menu de seleção de subsets antes de executar.
     """
     # Para ações de predict, pergunta qual subset se não veio da CLI
-    if acao in ('predict', 'predict-vllm', 'predict-unsloth', 'predict-ollama',
-                'predict-base', 'predict-base-vllm', 'predict-base-unsloth', 'predict-base-ollama'):
+    if acao in ('predict', 'predict-vllm', 'predict-ollama',
+                'predict-base', 'predict-base-vllm', 'predict-base-ollama'):
         if predict_subsets is None:
             predict_subsets = _perguntar_subsets_predict()
             if predict_subsets is None:
@@ -1091,38 +1075,28 @@ def _executar_acao_avaliar(acao: str, yaml_path: str, usar_base: bool = False,
         UtilPredicaoHF(yaml_path, usar_base=usar_base).executar_predict(subsets=predict_subsets)
     elif acao == 'predict-vllm':
         UtilPredicaoVLLM(yaml_path, usar_base=usar_base).executar_predict(subsets=predict_subsets)
-    elif acao == 'predict-unsloth':
-        UtilPredicaoUnsloth(yaml_path, usar_base=usar_base).executar_predict(subsets=predict_subsets)
     elif acao == 'predict-ollama':
         UtilPredicaoOllama(yaml_path).executar_predict(subsets=predict_subsets)
     elif acao == 'predict-base':
         UtilPredicaoHF(yaml_path, usar_base=True).executar_predict(subsets=predict_subsets)
-    elif acao == 'predict-base-unsloth':
-        UtilPredicaoUnsloth(yaml_path, usar_base=True).executar_predict(subsets=predict_subsets)
     elif acao == 'predict-base-vllm':
         UtilPredicaoVLLM(yaml_path, usar_base=True).executar_predict(subsets=predict_subsets)
     elif acao == 'predict-base-ollama':
         UtilPredicaoOllama(yaml_path, usar_base=True).executar_predict(subsets=predict_subsets)
     elif acao == 'modelo':
         UtilPredicaoHF(yaml_path, usar_base=usar_base).executar_modelo(n_exemplos=_perguntar_n_exemplos())
-    elif acao == 'modelo-unsloth':
-        UtilPredicaoUnsloth(yaml_path, usar_base=usar_base).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'modelo-vllm':
         UtilPredicaoVLLM(yaml_path, usar_base=usar_base).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'modelo-ollama':
         UtilPredicaoOllama(yaml_path).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'modelo-base':
         UtilPredicaoHF(yaml_path, usar_base=True).executar_modelo(n_exemplos=_perguntar_n_exemplos())
-    elif acao == 'modelo-base-unsloth':
-        UtilPredicaoUnsloth(yaml_path, usar_base=True).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'modelo-base-vllm':
         UtilPredicaoVLLM(yaml_path, usar_base=True).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'modelo-base-ollama':
         UtilPredicaoOllama(yaml_path, usar_base=True).executar_modelo(n_exemplos=_perguntar_n_exemplos())
     elif acao == 'predict-dataset':
         UtilPredicaoHF(yaml_path, usar_base=True).executar_predict_dataset()
-    elif acao == 'predict-dataset-unsloth':
-        UtilPredicaoUnsloth(yaml_path, usar_base=True).executar_predict_dataset()
     elif acao == 'predict-dataset-vllm':
         UtilPredicaoVLLM(yaml_path, usar_base=True).executar_predict_dataset()
     elif acao == 'predict-dataset-ollama':

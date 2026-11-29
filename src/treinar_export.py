@@ -5,16 +5,16 @@ Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
 Módulo de Exportação e Inferência de modelos LLM treinados.
-Contém funções de predict (HF, vLLM, Unsloth), merge/exportação
+Contém funções de predict (HF, vLLM, Ollama), merge/exportação
 e inferência interativa com exemplos.
 
 Funções principais:
     - executar_predict()          — Predições com HuggingFace Transformers
     - executar_predict_vllm()     — Predições com vLLM (batch rápido)
-    - executar_predict_unsloth()  — Predições com Unsloth (2x mais rápido)
     - executar_modelo()           — Inferência interativa com HF
     - executar_modelo_vllm()      — Inferência interativa com vLLM
-    - executar_modelo_unsloth()   — Inferência interativa com Unsloth
+    - executar_predict_ollama()   — Predições via API local do Ollama
+    - executar_modelo_ollama()    — Inferência interativa via Ollama
     - executar_merge()            — Merge LoRA + Base (HF safetensors)
 
 Helpers internos:
@@ -37,12 +37,12 @@ from datetime import datetime
 
 import torch
 
-from treinar_unsloth_logging import get_logger, log_separador
+from treinar_logging import get_logger, log_separador
 from lbds.core.print_utils import exibir_menu_opcoes, print_cores
-from treinar_unsloth_util import (
+from treinar_util import (
     YamlTreinamento, FORMATO_SAIDA_JSON, nome_pasta_treinamento
 )
-from treinar_unsloth_actions import (
+from treinar_actions import (
     _exibir_cabecalho_modelo,
     _verificar_modelo_treinado,
     _perguntar_confirmacao,
@@ -437,7 +437,7 @@ def executar_predict(yaml_path: str, subsets: list = None, usar_base: bool = Fal
                  Se None, processa todos.
         usar_base: Se True, usa o modelo base original em vez do treinado.
     """
-    from treinar_unsloth import LLMsTrainer
+    from treinar import LLMsTrainer
     
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -702,7 +702,7 @@ def executar_merge(yaml_path: str, quantizacao: str = None, gerar_zip: bool = Fa
     Salva em {output_dir}(merged_FORMATO)/ ou {output_dir}(merged_FORMATO).zip
     
     Exporta HF safetensors (16bit ou 4bit) usando transformers + PEFT.
-    Sem dependência de unsloth. Para converter para GGUF (Ollama), use llama.cpp.
+    Para converter para GGUF (Ollama), use llama.cpp.
     Gera Modelfile e README_OLLAMA.md com instruções de conversão.
     
     Args:
@@ -718,7 +718,7 @@ def executar_merge(yaml_path: str, quantizacao: str = None, gerar_zip: bool = Fa
         return
 
     # Detecta tipo do modelo treinado
-    from treinar_unsloth_actions import _detectar_tipo_modelo_saida
+    from treinar_actions import _detectar_tipo_modelo_saida
     tipo_modelo = _detectar_tipo_modelo_saida(output_dir)
     is_full = (tipo_modelo == 'full')
 
@@ -781,7 +781,7 @@ def executar_merge(yaml_path: str, quantizacao: str = None, gerar_zip: bool = Fa
         logger.info(f"<cinza>\n📦 Modo ZIP: merge em diretório temporário → compactação</cinza>")
         logger.info(f"<cinza>   Destino final: {zip_path}</cinza>")
         logger.info(f"<cinza>⚙️  Formato: {quantizacao} (HF safetensors)</cinza>")
-        logger.info("<cinza>📦 Motor: transformers + PEFT (sem unsloth)</cinza>")
+        logger.info("<cinza>📦 Motor: transformers + PEFT</cinza>")
         
         if os.path.exists(zip_path):
             logger.warning(f"⚠️  Arquivo .zip já existe: {zip_path}")
@@ -841,7 +841,7 @@ def executar_merge(yaml_path: str, quantizacao: str = None, gerar_zip: bool = Fa
     # --- Modo normal (sem zip): merge direto no destino final ---
     logger.info(f"<cinza>\n📂 Diretório de destino: {dirname}</cinza>")
     logger.info(f"<cinza>⚙️  Formato: {quantizacao} (HF safetensors)</cinza>")
-    logger.info("<cinza>📦 Motor: transformers + PEFT (sem unsloth)</cinza>")
+    logger.info("<cinza>📦 Motor: transformers + PEFT</cinza>")
 
     if os.path.exists(dirname):
         logger.warning(f"⚠️  O diretório já existe.")
@@ -964,7 +964,7 @@ def _compactar_modelo_zip(dirname: str, zip_destino: str = None) -> None:
 
 
 def _executar_merge_hf(yaml_config, output_dir: str, dirname: str, quantizacao: str) -> None:
-    """Merge HF safetensors usando transformers + PEFT (sem dependência do unsloth).
+    """Merge HF safetensors usando transformers + PEFT.
     
     Carrega o modelo em full precision (16-bit) para o merge,
     independente da quantização usada no treinamento.
@@ -1035,7 +1035,7 @@ def executar_modelo(yaml_path: str, n_exemplos: int = 1, usar_base: bool = False
         n_exemplos: Número de exemplos para testar
         usar_base: Se True, usa o modelo base (ignora LoRA treinado)
     """
-    from treinar_unsloth import LLMsTrainer
+    from treinar import LLMsTrainer
     
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -1385,7 +1385,7 @@ def executar_modelo_vllm(yaml_path: str, n_exemplos: int = 1, usar_base: bool = 
     # Decide o caminho do modelo a utilizar
     # vLLM com LoRA: carrega modelo BASE + adapter LoRA separado
     # vLLM com FULL: carrega modelo treinado diretamente (sem LoRA)
-    from treinar_unsloth_actions import _detectar_tipo_modelo_saida
+    from treinar_actions import _detectar_tipo_modelo_saida
     tipo_modelo = _detectar_tipo_modelo_saida(yaml_config.modelo.saida)
     modelo_base_path = yaml_config.modelo.base
     lora_adapter_path = None
@@ -1568,233 +1568,6 @@ def executar_modelo_vllm(yaml_path: str, n_exemplos: int = 1, usar_base: bool = 
 
     log_separador(caractere="=", largura=80)
     logger.info("<verde>✅ TESTE DE INFERÊNCIA VLLM COMPLETO</verde>")
-    log_separador(caractere="=", largura=80)
-
-
-# ---------------------------------------------------------------------------
-# Inferência com Unsloth (FastLanguageModel.for_inference)
-# ---------------------------------------------------------------------------
-
-def executar_modelo_unsloth(yaml_path: str, n_exemplos: int = 1, usar_base: bool = False) -> None:
-    """Testa inferência com N exemplos usando unsloth (2x mais rápido que HF padrão).
-
-    Carrega o modelo via FastLanguageModel.from_pretrained e ativa
-    FastLanguageModel.for_inference() para inferência otimizada.
-
-    Args:
-        yaml_path: Caminho para o arquivo YAML de configuração
-        n_exemplos: Número de exemplos para testar
-        usar_base: Se True, usa o modelo base (ignora LoRA treinado)
-    """
-    try:
-        from unsloth import FastLanguageModel
-    except ImportError:
-        logger.error("❌ Módulo unsloth não encontrado!")
-        logger.info("   Instale com: pip install unsloth")
-        return
-
-    # Garante que triton encontre um compilador C
-    import shutil as _shutil
-    if not os.environ.get('CC'):
-        cc_path = _shutil.which('gcc') or _shutil.which('cc')
-        if cc_path:
-            os.environ['CC'] = cc_path
-
-    logger.info("\n")
-    log_separador(caractere="=", largura=80)
-    logger.info(f"<azul>>> MODO MODELO - UNSLOTH ⚡ TESTANDO INFERÊNCIA ({n_exemplos} exemplo(s))</azul>")
-    log_separador(caractere="=", largura=80)
-
-    yaml_config = YamlTreinamento(yaml_path, validar_caminhos=True)
-    _exibir_cabecalho_modelo(yaml_config)
-
-    output_dir = yaml_config.modelo.saida
-    base_model = yaml_config.modelo.base
-    max_seq_length = yaml_config.treinamento.max_seq_length
-
-    # Para inferência com Unsloth, o contexto total (input + output) deve caber
-    # no max_seq_length passado a from_pretrained.
-    # Estima a partir dos dados reais de tokens (CSVs do curriculum).
-    ctx_info = yaml_config.estimar_contexto_predict()
-    unsloth_context = ctx_info["contexto"]
-
-    # Decide qual modelo carregar
-    if usar_base:
-        model_name = base_model
-        logger.info(f"<cinza>ℹ️  Usando modelo BASE: {model_name}</cinza>")
-    else:
-        if not _verificar_modelo_treinado(yaml_config):
-            logger.warning("<amarelo>\n⚠️  Não foi encontrado modelo treinado na pasta de saída.</amarelo>")
-            if not _perguntar_confirmacao("Deseja continuar com o modelo base?", padrao=False):
-                logger.info("Operação cancelada.")
-                return
-            usar_base = True
-            model_name = base_model
-            logger.info("Continuando com modelo base (sem fine-tuning)...\n")
-        else:
-            model_name = output_dir
-            logger.info(f"<verde>✅ Modelo treinado: {model_name}</verde>")
-
-    # ---- Carrega exemplos do dataset ----
-    logger.info("<azul>\n📂 Carregando exemplos do dataset de treino...</azul>")
-
-    try:
-        mensagens = yaml_config.dataset_manager.carregar_mensagens_de_pastas(alvo="treino")
-        if not mensagens:
-            logger.error("<vermelho>❌ Nenhum dado de treino encontrado.</vermelho>")
-            return
-    except Exception as e:
-        logger.error(f"<vermelho>❌ Erro ao carregar dados de treino: {e}</vermelho>")
-        return
-
-    n_exemplos = min(n_exemplos, len(mensagens))
-    logger.info(f"<cinza>   📊 {len(mensagens)} registros disponíveis, testando {n_exemplos}</cinza>")
-
-    # ---- Carrega modelo com unsloth ----
-    logger.info("<azul>\n⚡ Carregando modelo com unsloth...</azul>")
-    logger.info(f"<cinza>   Contexto Unsloth: {unsloth_context} ({ctx_info['fonte']})</cinza>")
-    ini_carga = time.time()
-    try:
-        model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=model_name,
-            max_seq_length=unsloth_context,
-            dtype=None,
-            load_in_4bit=yaml_config.treinamento.nbits == 4,
-        )
-        # Ativa modo de inferência otimizado (2x mais rápido)
-        FastLanguageModel.for_inference(model)
-        logger.info(f"<verde>   ✅ Modelo carregado com unsloth em {time.time() - ini_carga:.1f}s</verde>")
-        logger.info(f"<cinza>   ⚡ FastLanguageModel.for_inference() ativado</cinza>")
-    except Exception as e:
-        logger.error(f"<vermelho>❌ Erro ao carregar modelo com unsloth: {e}</vermelho>")
-        return
-
-    # Configura pad_token se necessário
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    # ---- Processa exemplos ----
-    temperatura = 0.01
-    resultados = []
-
-    for i in range(n_exemplos):
-        log_separador(caractere="-", largura=60)
-        logger.info(f">> EXEMPLO {i+1}/{n_exemplos}")
-        log_separador(caractere="-", largura=60)
-
-        msg = mensagens[i]
-        if not isinstance(msg, dict) or 'messages' not in msg:
-            logger.warning(f"   ⚠️ Formato não reconhecido no registro {i}")
-            continue
-
-        messages = msg['messages']
-        prompt_texto = ""
-        resposta_esperada = ""
-        for m in messages:
-            if m.get('role') == 'user':
-                prompt_texto = m.get('content', '')
-            elif m.get('role') == 'assistant':
-                resposta_esperada = m.get('content', '')
-
-        if not prompt_texto:
-            logger.warning(f"   ⚠️ Prompt vazio no registro {i}")
-            continue
-
-        # Exibe prompt
-        logger.info(f">> PROMPT:")
-        if len(prompt_texto) > 500:
-            logger.info(f"   {prompt_texto[:250]} [...] {prompt_texto[-250:]}")
-        else:
-            logger.info(f"   {prompt_texto}")
-
-        # Exibe resposta esperada
-        logger.info(f"\n>> RESPOSTA ESPERADA:")
-        if len(resposta_esperada) > 500:
-            logger.info(f"   {resposta_esperada[:250]} [...] {resposta_esperada[-250:]}")
-        else:
-            logger.info(f"   {resposta_esperada}")
-
-        # Gera predição com unsloth
-        try:
-            # Tokeniza o prompt usando chat template
-            chat_msgs = [{"role": "user", "content": prompt_texto}]
-            inputs = tokenizer.apply_chat_template(
-                chat_msgs,
-                tokenize=True,
-                add_generation_prompt=True,
-                return_tensors="pt",
-            ).to(model.device)
-
-            # Trunca se exceder contexto (reservando max_seq_length para geração)
-            max_input_len = unsloth_context - max_seq_length  # = max_seq_length
-            if inputs.shape[1] > max_input_len:
-                logger.warning(f"   ⚠️ Prompt truncado: {inputs.shape[1]} → {max_input_len} tokens")
-                inputs = inputs[:, :max_input_len]
-
-            input_length = inputs.shape[1]
-            attention_mask = torch.ones_like(inputs)
-
-            # max_new_tokens = espaço restante no contexto Unsloth (input + output ≤ unsloth_context)
-            max_new_tokens = max(256, unsloth_context - input_length)
-
-            tempo_inicio = time.time()
-            with torch.inference_mode():
-                outputs = model.generate(
-                    input_ids=inputs,
-                    attention_mask=attention_mask,
-                    max_new_tokens=max_new_tokens,
-                    temperature=max(temperatura, 0.01),
-                    top_k=20 if temperatura > 0.3 else 2,
-                    do_sample=bool(temperatura > 0.3),
-                )
-            tempo_pred = time.time() - tempo_inicio
-
-            # Decode apenas a resposta (exclui tokens de entrada)
-            resposta_modelo = tokenizer.decode(outputs[0][input_length:], skip_special_tokens=True)
-            output_tokens = len(outputs[0]) - input_length
-
-            logger.info(f"\n>> RESPOSTA DO MODELO (unsloth ⚡):")
-            if len(resposta_modelo) > 500:
-                logger.info(f"   {resposta_modelo[:250]} [...] {resposta_modelo[-250:]}")
-            else:
-                logger.info(f"   {resposta_modelo}")
-
-            logger.info(f"\n>> ESTATÍSTICAS:")
-            logger.info(f"   - Tokens do prompt: {input_length}")
-            logger.info(f"   - Tokens da resposta: {output_tokens}")
-            logger.info(f"   - Temperatura: {temperatura}")
-            logger.info(f"   - Tempo de predição: {tempo_pred:.2f}s")
-            if output_tokens > 0 and tempo_pred > 0:
-                logger.info(f"   - Velocidade: {output_tokens / tempo_pred:.1f} tokens/s")
-
-            resultados.append({
-                "exemplo": i + 1,
-                "prompt_tokens": input_length,
-                "output_tokens": output_tokens,
-                "tempo_segundos": round(tempo_pred, 2),
-            })
-
-        except Exception as e:
-            logger.error(f"<vermelho>   ❌ Erro ao gerar predição: {e}</vermelho>")
-
-    # ---- Resumo final ----
-    del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-
-    if resultados:
-        total_tokens = sum(r["output_tokens"] for r in resultados)
-        total_tempo = sum(r["tempo_segundos"] for r in resultados)
-        logger.info(f"\n📊 RESUMO UNSLOTH:")
-        logger.info(f"   Exemplos processados: {len(resultados)}/{n_exemplos}")
-        logger.info(f"   Tokens gerados: {total_tokens}")
-        logger.info(f"   Tempo total: {total_tempo:.2f}s")
-        if total_tempo > 0:
-            logger.info(f"   Throughput médio: {total_tokens / total_tempo:.1f} tokens/s")
-
-    log_separador(caractere="=", largura=80)
-    logger.info("<verde>✅ TESTE DE INFERÊNCIA UNSLOTH COMPLETO</verde>")
     log_separador(caractere="=", largura=80)
 
 
@@ -2149,261 +1922,4 @@ def executar_modelo_ollama(yaml_path: str, n_exemplos: int = 1) -> None:
 
     log_separador(caractere="=", largura=80)
     logger.info("<verde>✅ TESTE DE INFERÊNCIA OLLAMA COMPLETO</verde>")
-    log_separador(caractere="=", largura=80)
-
-
-# ---------------------------------------------------------------------------
-# Predições com Unsloth (FastLanguageModel.for_inference)
-# ---------------------------------------------------------------------------
-
-def executar_predict_unsloth(yaml_path: str, subsets: list = None, usar_base: bool = False) -> None:
-    """Gera predições usando unsloth FastLanguageModel.for_inference().
-
-    Args:
-        yaml_path: Caminho para o arquivo YAML de configuração
-        subsets: Lista de subsets para processar ('treino', 'validacao', 'teste').
-                 Se None, processa todos.
-        usar_base: Se True, usa o modelo base original.
-    """
-    try:
-        from unsloth import FastLanguageModel
-    except ImportError:
-        logger.error("❌ Módulo unsloth não encontrado!")
-        logger.info("   Instale com: pip install unsloth")
-        return
-
-    # Garante que triton encontre um compilador C
-    import shutil as _shutil
-    if not os.environ.get('CC'):
-        cc_path = _shutil.which('gcc') or _shutil.which('cc')
-        if cc_path:
-            os.environ['CC'] = cc_path
-
-    logger.info("\n")
-    log_separador(caractere="=", largura=80)
-    logger.info("<azul>>> MODO PREDICT - UNSLOTH ⚡ (INFERÊNCIA RÁPIDA)</azul>")
-    log_separador(caractere="=", largura=80)
-
-    yaml_config = YamlTreinamento(yaml_path, validar_caminhos=True)
-    yaml_config.validar_max_seq_length()
-    _exibir_cabecalho_modelo(yaml_config)
-
-    output_dir = yaml_config.modelo.saida
-    base_model = yaml_config.modelo.base
-    max_seq_length = yaml_config.treinamento.max_seq_length
-
-    # Para inferência com Unsloth, o contexto total (input + output) deve caber
-    # no max_seq_length passado a from_pretrained.
-    # Estima a partir dos dados reais de tokens (CSVs do curriculum).
-    ctx_info = yaml_config.estimar_contexto_predict()
-    unsloth_context = ctx_info["contexto"]
-    unsloth_max_new_tokens = ctx_info["max_new_tokens"]
-
-    # Verifica formato de saída
-    formato_json = yaml_config.formato_saida == FORMATO_SAIDA_JSON
-    logger.info(f"<cinza>\n📋 Formato de saída: {yaml_config.formato_saida}</cinza>")
-
-    # Decide qual modelo carregar
-    tem_modelo_treinado = _verificar_modelo_treinado(yaml_config)
-
-    if usar_base:
-        model_name = base_model
-        logger.info(f"<cinza>ℹ️  Opção --base ativada: Forçando uso do modelo base.</cinza>")
-    elif not tem_modelo_treinado:
-        logger.warning("<amarelo>\n⚠️ Não foi encontrado modelo treinado.</amarelo>")
-        if not _perguntar_confirmacao("Deseja usar o modelo base para predição?", padrao=False):
-            logger.info("Operação cancelada.")
-            return
-        usar_base = True
-        model_name = base_model
-    else:
-        model_name = output_dir
-        logger.info(f"<verde>✅ Usando modelo treinado: {model_name}</verde>")
-
-    # Define subsets a processar (padrão: apenas teste)
-    if subsets is None:
-        subsets = ['teste']
-
-    logger.info(f"<cinza>\n📋 Subsets a processar: {', '.join(subsets)}</cinza>")
-
-    # Cria diretório de predições
-    nome_pasta = "predict_base_unsloth" if usar_base else "predict_unsloth"
-    predict_dir = os.path.join(output_dir, nome_pasta)
-    os.makedirs(predict_dir, exist_ok=True)
-
-    # Divisão unificada: dicionário {id: {alvo, divisoes, etapas}}
-    divisao_dict = yaml_config.dataset_manager.carregar_divisao_completa(yaml_config.curriculum)
-    mapa_etapas = _construir_mapa_etapas(divisao_dict)
-
-    # Pré-check: se todas as predições já existem, sai sem carregar o modelo
-    if _todas_predicoes_exportadas(predict_dir, subsets, divisao_dict, mapa_etapas, formato_json=formato_json):
-        _exibir_resumo_json_validos(predict_dir, formato_json, subsets=subsets)
-        return
-
-    # Carrega modelo com unsloth
-    logger.info("<azul>\n⚡ Carregando modelo com unsloth...</azul>")
-    logger.info(f"<cinza>   Contexto Unsloth: {unsloth_context} ({ctx_info['fonte']})</cinza>")
-    ini_carga = time.time()
-    try:
-        model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=model_name,
-            max_seq_length=unsloth_context,
-            dtype=None,
-            load_in_4bit=yaml_config.treinamento.nbits == 4,
-        )
-        FastLanguageModel.for_inference(model)
-        logger.info(f"<verde>   ✅ Modelo carregado com unsloth em {time.time() - ini_carga:.1f}s</verde>")
-    except Exception as e:
-        logger.error(f"<vermelho>❌ Erro ao carregar modelo com unsloth: {e}</vermelho>")
-        return
-
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    uso_total = {'input_tokens': 0, 'output_tokens': 0, 'total_registros': 0, 'tempo_total_s': 0}
-
-    try:
-        for subset in subsets:
-            logger.info(f"<azul>\n📂 Processando subset: {subset}</azul>")
-            log_separador(caractere="-", largura=60)
-
-            try:
-                mensagens = yaml_config.dataset_manager.carregar_mensagens_de_pastas(alvo=subset, divisao=divisao_dict)
-                if not mensagens:
-                    logger.warning(f"<amarelo>   ⚠️ Nenhum dado encontrado para {subset}</amarelo>")
-                    continue
-                logger.info(f"<cinza>   📊 {len(mensagens)} registros encontrados</cinza>")
-            except Exception as e:
-                logger.error(f"<vermelho>   ❌ Erro ao carregar {subset}: {e}</vermelho>")
-                continue
-
-            # Cria diretório do subset (preserva arquivos existentes para continuação)
-            subset_dir = os.path.join(predict_dir, subset)
-            os.makedirs(subset_dir, exist_ok=True)
-
-            total = len(mensagens)
-            subset_stats = {'input_tokens': 0, 'output_tokens': 0, 'registros_ok': 0, 'registros_erro': 0, 'registros_skip': 0}
-            ini_subset = time.time()
-
-            for idx, msg in enumerate(mensagens):
-                try:
-                    if isinstance(msg, dict) and 'messages' in msg:
-                        messages = msg['messages']
-                        prompt_texto = ""
-                        for m in messages:
-                            if m.get('role') == 'user':
-                                prompt_texto = m.get('content', '')
-                                break
-                    else:
-                        subset_stats['registros_erro'] += 1
-                        continue
-
-                    if not prompt_texto:
-                        subset_stats['registros_erro'] += 1
-                        continue
-
-                    registro_id = msg.get('id', f'{subset}_{idx:04d}')
-
-                    # Skip se já exportado (permite continuação de exportações incompletas)
-                    if _registro_ja_exportado(subset_dir, registro_id, formato_json=formato_json):
-                        subset_stats['registros_skip'] += 1
-                        _copiar_para_pastas_etapas(predict_dir, subset, registro_id, mapa_etapas)
-                        continue
-
-                    # Tokeniza usando chat template
-                    chat_msgs = [{"role": "user", "content": prompt_texto}]
-                    inputs = tokenizer.apply_chat_template(
-                        chat_msgs,
-                        tokenize=True,
-                        add_generation_prompt=True,
-                        return_tensors="pt",
-                    ).to(model.device)
-
-                    # Trunca se exceder contexto (reservando max_new_tokens estimados para geração)
-                    max_input_len = max(128, unsloth_context - unsloth_max_new_tokens)
-                    if inputs.shape[1] > max_input_len:
-                        inputs = inputs[:, :max_input_len]
-
-                    input_length = inputs.shape[1]
-                    attention_mask = torch.ones_like(inputs)
-
-                    # max_new_tokens = espaço restante no contexto Unsloth (input + output ≤ unsloth_context)
-                    max_new_tokens = max(256, unsloth_context - input_length)
-
-                    tempo_inicio = time.time()
-                    with torch.inference_mode():
-                        outputs = model.generate(
-                            input_ids=inputs,
-                            attention_mask=attention_mask,
-                            max_new_tokens=max_new_tokens,
-                            temperature=0.01,
-                            top_k=2,
-                            do_sample=False,
-                        )
-                    tempo_pred = time.time() - tempo_inicio
-
-                    resposta_modelo = tokenizer.decode(outputs[0][input_length:], skip_special_tokens=True)
-                    output_tokens = len(outputs[0]) - input_length
-
-                    # Se formato JSON, tenta parsear
-                    if formato_json and resposta_modelo.strip():
-                        try:
-                            from lbds.core.util import UtilTextos
-                            json_obj = UtilTextos.mensagem_to_json(resposta_modelo)
-                            resposta_modelo = json.dumps(json_obj, ensure_ascii=False, indent=2)
-                        except Exception:
-                            pass
-
-                    output_txt = os.path.join(subset_dir, f"{registro_id}.txt")
-                    with open(output_txt, 'w', encoding='utf-8') as f:
-                        f.write(resposta_modelo)
-
-                    usage_data = {
-                        'id': registro_id,
-                        'input_tokens': input_length,
-                        'output_tokens': output_tokens,
-                        'time_s': round(tempo_pred, 3),
-                    }
-                    output_json = os.path.join(subset_dir, f"{registro_id}.json")
-                    with open(output_json, 'w', encoding='utf-8') as f:
-                        json.dump(usage_data, f, ensure_ascii=False, indent=2)
-
-                    # Copia para pastas de etapa (curriculum multi-etapa)
-                    _copiar_para_pastas_etapas(predict_dir, subset, registro_id, mapa_etapas)
-
-                    subset_stats['input_tokens'] += input_length
-                    subset_stats['output_tokens'] += output_tokens
-                    subset_stats['registros_ok'] += 1
-
-                    if (idx + 1) % 10 == 0 or (idx + 1) == total:
-                        logger.info(f"   Progresso: {idx + 1}/{total} ({100*(idx+1)//total}%)")
-
-                except Exception as e:
-                    logger.error(f"<vermelho>   ❌ Erro no registro {idx}: {e}</vermelho>")
-                    subset_stats['registros_erro'] += 1
-                    continue
-
-            tempo_subset = time.time() - ini_subset
-            skip_msg = f", {subset_stats['registros_skip']} já exportados" if subset_stats['registros_skip'] else ""
-            logger.info(f"<verde>   ✅ {subset_stats['registros_ok']} predições salvas em: {subset_dir}</verde>")
-            logger.info(f"<cinza>   📊 Tokens: {subset_stats['input_tokens']} entrada, {subset_stats['output_tokens']} saída ({tempo_subset:.1f}s){skip_msg}</cinza>")
-            gerar_estatisticas_predicoes(subset_dir)
-            gerar_estatisticas_predicoes_etapas(predict_dir, subset)
-
-            uso_total['input_tokens'] += subset_stats['input_tokens']
-            uso_total['output_tokens'] += subset_stats['output_tokens']
-            uso_total['total_registros'] += subset_stats['registros_ok']
-            uso_total['tempo_total_s'] += tempo_subset
-
-    finally:
-        del model
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-    _exibir_resumo_json_validos(predict_dir, formato_json, subsets=subsets)
-
-    log_separador(caractere="=", largura=80)
-    logger.info(f"<verde>✅ PREDICT UNSLOTH COMPLETO - Resultados em: {predict_dir}</verde>")
-    logger.info(f"<cinza>📊 Total: {uso_total['total_registros']} registros, {uso_total['input_tokens']} + {uso_total['output_tokens']} tokens ({uso_total['tempo_total_s']:.1f}s)</cinza>")
     log_separador(caractere="=", largura=80)

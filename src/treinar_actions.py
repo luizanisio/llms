@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Módulo de ações para o pacote treinar_unsloth.py
+Módulo de ações para o pacote treinar.py
 
 Ações disponíveis:
     --info    : Informações gerais do treinamento e modelo
@@ -13,7 +13,7 @@ Ações disponíveis:
     --reset   : Limpa o treinamento atual (com confirmação)
 
 Uso:
-    python treinar_unsloth.py CONFIG.yaml [--info | --stats | --treinar | --reset]
+    python treinar.py CONFIG.yaml [--info | --stats | --treinar | --reset]
     
     Sem ação: modo interativo
 """
@@ -26,7 +26,7 @@ import gc
 import torch
 
 
-from treinar_unsloth_logging import get_logger, log_separador, log_bloco
+from treinar_logging import get_logger, log_separador, log_bloco
 
 logger = get_logger(__name__)
 
@@ -149,7 +149,7 @@ def executar_injetar_dicas(cfg_path: str) -> None:
         sys.exit(1)
         
     logger.info(f"<cinza>ℹ️  Injetando dicas no arquivo: {cfg_path}</cinza>")
-    from treinar_unsloth_dicas import injetar_dicas_yaml, DICAS_YAML
+    from treinar_dicas import injetar_dicas_yaml, DICAS_YAML
     
     try:
         with open(cfg_path, 'r', encoding='utf-8') as f:
@@ -171,7 +171,7 @@ def executar_injetar_dicas(cfg_path: str) -> None:
 
 # ---------------------------------------------------------------------------
 # Funções de avaliação (info, stats, predict, merge, modelo) foram movidas
-# para treinar_unsloth_avaliar.py
+# para treinar_avaliar.py
 # ---------------------------------------------------------------------------
 
 def executar_reset(yaml_path: str, confirmar: bool = True) -> bool:
@@ -185,7 +185,7 @@ def executar_reset(yaml_path: str, confirmar: bool = True) -> bool:
     Returns:
         True se limpou, False se cancelou ou não havia nada para limpar
     """
-    from treinar_unsloth_util import YamlTreinamento
+    from treinar_util import YamlTreinamento
     
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -331,7 +331,7 @@ def executar_treinar(yaml_path: str, reset: bool = False) -> None:
         reset: Se True, limpa treinamento anterior antes de iniciar
     """
     # Importa aqui para evitar imports circulares
-    from treinar_unsloth import LLMsTrainer
+    from treinar import LLMsTrainer
     
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -346,7 +346,7 @@ def executar_treinar(yaml_path: str, reset: bool = False) -> None:
 
     # Gera relatório de datasets estrutural silenciosamente para histórico
     try:
-        from treinar_unsloth_datasets_relatorio import gerar_relatorio_datasets
+        from treinar_datasets_relatorio import gerar_relatorio_datasets
         logger.info("<azul>📊 Extraindo quantitativos do dataset...</azul>")
         gerar_relatorio_datasets(yaml_path, print_console=False)
     except ValueError as e:
@@ -371,7 +371,7 @@ def executar_treinar(yaml_path: str, reset: bool = False) -> None:
     log_separador(caractere="-", largura=80)
     logger.info("<azul>📊 Gerando gráficos estatísticos pós-treinamento...</azul>")
     try:
-        from treinar_unsloth_avaliar import gerar_graficos_estatisticos
+        from treinar_avaliar import gerar_graficos_estatisticos
         report_path = gerar_graficos_estatisticos(_yaml_config, silencioso=True)
         if report_path:
             logger.info(f"<verde>✅ Relatório estatístico gerado automaticamente: {report_path}</verde>")

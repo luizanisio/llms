@@ -112,7 +112,7 @@ for PROTOCOL in "${PROTOCOLS[@]}"; do
     echo "=> Arquivo $LOSS_FILE não encontrado. Iniciando treinamento..."
     echo "=> Início: $(date)"
 
-    if python "$SRC_DIR/treinar_unsloth.py" --treinar "$BASE_DIR/$CONFIG"; then
+    if python "$SRC_DIR/treinar.py" --treinar "$BASE_DIR/$CONFIG"; then
       echo "=> Treinamento concluído com sucesso: $(date)"
       TREINO_OK=$((TREINO_OK + 1))
     else

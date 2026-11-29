@@ -14,9 +14,9 @@ import json
 from typing import Optional
 
 # Importação de módulos do framework
-from treinar_unsloth_util import YamlTreinamento
-from treinar_unsloth_dataset import DatasetTreinamento
-from treinar_unsloth_logging import get_logger, log_separador
+from treinar_util import YamlTreinamento
+from treinar_dataset import DatasetTreinamento
+from treinar_logging import get_logger, log_separador
 from lbds.core.print_utils import print_cores
 
 logger = get_logger(__name__)
@@ -146,7 +146,7 @@ def gerar_relatorio_datasets(yaml_path: str, print_console: bool = True) -> Opti
     # --- Modo FUSÃO: lista os spans do stream concatenado (dry-run) ---
     fusao = getattr(yaml_config.curriculum_config, "fusao", None)
     if fusao and fusao.ativo:
-        from treinar_unsloth_fusao import corte_da_etapa
+        from treinar_fusao import corte_da_etapa
         import torch as _torch
         n_gpus = max(_torch.cuda.device_count(), 1) if _torch.cuda.is_available() else 1
         batch_efetivo = (yaml_config.treinamento.batch_size *
@@ -256,4 +256,4 @@ if __name__ == "__main__":
         cfg = sys.argv[1]
         gerar_relatorio_datasets(cfg)
     else:
-        print("Uso: treinar_unsloth_datasets_relatorio.py <arquivo.yaml>")
+        print("Uso: treinar_datasets_relatorio.py <arquivo.yaml>")

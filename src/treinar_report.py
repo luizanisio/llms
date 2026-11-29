@@ -4,7 +4,7 @@
 import os
 import json
 from typing import Dict, Any, Optional
-from treinar_unsloth_util import YamlTreinamento
+from treinar_util import YamlTreinamento
 
 # ---------------------------------------------------------------------------
 # Helpers para formatação do relatório

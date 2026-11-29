@@ -45,8 +45,8 @@ então os números não dizem nada sobre o efeito do currículo.
 
 Para rodar (dentro desta pasta):
 ```bash
-python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_full.yaml          # inicia ou continua
-python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_full.yaml --reset  # apaga o treino anterior e treina do zero
+python ../../src/treinar.py --treinar 04_treinar_puil_full.yaml          # inicia ou continua
+python ../../src/treinar.py --treinar 04_treinar_puil_full.yaml --reset  # apaga o treino anterior e treina do zero
 ```
 O `treinar.sh` roda os três treinos principais em sequência. O `job_treinar_puil.sh` é a versão
 para Slurm (`sbatch`) e usa os caminhos do cluster da PUCPR; ajuste-os antes de usar.

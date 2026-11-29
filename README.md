@@ -9,14 +9,16 @@ Este repositório contém pacotes e utilitários para treinamento, avaliação, 
 
 Os scripts principais de execução estão organizados na pasta `src/`:
 
-- **Treinamento (`treinar_unsloth.py`)**: Realiza fine-tuning de modelos usando Unsloth e arquivos YAML de configuração. Suporta Curriculum Learning (múltiplas etapas com metas customizadas de Loss ou Épocas), LoRA e checkpoints automáticos. 👉 **[Ler Documentação Completa](./src/treinar_unsloth.md)**.
-- **Avaliação (`treinar_unsloth_avaliar.py`)**: Gera estatísticas de tokens, valida arquivos divisões e orquestra execuções de validação pontuais e em lote de inferência. 👉 **[Ler Documentação Completa](./src/treinar_unsloth.md)**.
-- **Predição (`treinar_realizar_predicoes.py`)**: Motor unificado de inferência com CLI desacoplado suportando otimizações avançadas em HuggingFace, vLLM, API Local do Unsloth e API do Ollama.
+- **Treinamento (`treinar.py`)**: Realiza fine-tuning de modelos com HuggingFace Transformers + PEFT + TRL, configurado por arquivos YAML. Suporta Curriculum Learning (múltiplas etapas com metas customizadas de Loss ou Épocas), LoRA/QLoRA, Full Fine-Tuning, descongelamento progressivo e checkpoints automáticos. 👉 **[Ler Documentação Completa](./src/treinar.md)**.
+- **Avaliação (`treinar_avaliar.py`)**: Gera estatísticas de tokens, valida arquivos divisões e orquestra execuções de validação pontuais e em lote de inferência. 👉 **[Ler Documentação Completa](./src/treinar.md)**.
+- **Predição (`treinar_realizar_predicoes.py`)**: Motor unificado de inferência com CLI desacoplado, com suporte a HuggingFace Transformers, vLLM e API do Ollama.
 - **Extração, Comparação e Avaliação (pacote [`lb-ds`](https://github.com/luizanisio/lb-ds))**: extração em lote (`lbds-extrair`), comparação de extrações contra um gabarito com ROUGE, BERTScore, SBERT e Levenshtein, estatística frequentista e bayesiana e geração de divisões de treino por dificuldade (`lbds-comparar`), e validação de juízes LLM contra avaliadores humanos (`lbds-avaliar`). O código anterior à separação está na tag `pre-lbds`.
+- **Scripts auxiliares e de experimentação (`src2/`)**: jobs de verificação do ambiente no cluster, experimentos com Unsloth e protótipos, fora do pipeline principal. 👉 **[Ver `src2/README.md`](./src2/README.md)**.
 
 ## 🚀 Guias e Planejamentos (Para Pesquisadores e Desenvolvedores)
 
-- 📝 **[Guia de Contribuição e Futuras Funcionalidades](./src/treinar_TODO_PLANEJAMENTO.md)**: Documentação central sobre como estender o código, limitações e comportamento anormais conhecidos dos motores integrados (e.g. exceções em Tensor Parallelism Multi-GPU com vLLM) e os próximos desenvolvimentos pretendidos.
+- 📝 **[Limitações conhecidas e roadmap](./src/treinar.md)**: as seções *Limitações Técnicas Operacionais Conhecidas* e *Próximas Funcionalidades / Roadmap* de `src/treinar.md` descrevem como estender o código, os comportamentos anormais conhecidos dos motores integrados (e.g. exceções em Tensor Parallelism Multi-GPU com vLLM) e os próximos desenvolvimentos pretendidos.
+- 🔬 **[Replicação dos experimentos](./experimentos/README.md)**: ambiente, passo a passo e desenho dos protocolos.
 
 ---
 
@@ -59,7 +61,7 @@ pip install -e ../lb-ds
 ### 5. Verificar o ambiente
 
 ```bash
-python src2/teste_ambiente.py
+python src/teste_ambiente.py
 ```
 
 O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exibe dicas de instalação para o que estiver faltando.
@@ -68,36 +70,9 @@ O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exib
 
 ## 🛠️ Instalação Básica e Guias de Referência em Notebooks (Colab)
 
--  Notebook com exemplo para treinamento: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb)
-> ⚠️ Importante, por questões de otimização e compatibilidade de pacotes, não estou mais usando unsloth, a documentação será atualizada em breve para refletir as versões atuais do código.<br>
+- Notebook com exemplo de treinamento: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb)
 
 > 💡 Escolha o modelo de acordo com sua GPU no colab. A A100 é sempre a melhor escolha. A L4 dá para treinar modelos pequenos.<br>
-- Notebook com exemplo de treinamento com **Unsloth** - amplia o leque de treinamento em GPUs com menos memória: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb)
-
-> 💡 **Instalação manual do unsloth.** Consultar: [Unsloth Notebooks](https://docs.unsloth.ai/get-started/unsloth-notebooks)
-```python
-#@title Instalando Unsloth (Colab)
-import os, re
-from IPython.display import clear_output
-try:
-  import unsloth
-  print("✅ Unsloth e vllm OK _o/")
-  import transformers
-  print("✅ Transformers OK _o/")
-except ImportError as e:
-    clear_output()
-    # Do this only in Colab notebooks! Otherwise use pip install unsloth
-    import torch; v = re.match(r"[0-9\.]{3,}", str(torch.__version__)).group(0)
-    xformers = "xformers==" + ("0.0.32.post2" if v == "2.8.0" else "0.0.29.post3")
-    !pip install --no-deps bitsandbytes accelerate {xformers} peft trl triton cut_cross_entropy unsloth_zoo
-    !pip install sentencepiece protobuf "datasets>=3.4.1,<4.0.0" "huggingface_hub>=0.34.0" hf_transfer
-    !pip install --no-deps unsloth
-    !pip install transformers==4.55.4
-    !pip install --no-deps trl==0.22.2
-    clear_output()
-    import unsloth
-    print('✅ Instalação do Unsloth e Transformers concluídas _o/')
-```
 
 ## Extração, comparação e avaliação (pacote `lb-ds`)
 Os utilitários de extração em lote, comparação de extrações e validação de juízes LLM foram

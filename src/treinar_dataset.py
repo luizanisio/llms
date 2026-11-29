@@ -14,7 +14,7 @@ import pandas as pd
 from typing import Dict, List, Any, Optional
 
 # Importando constantes e dataclasses necessárias
-from treinar_unsloth_util import (
+from treinar_util import (
     ConfigCurriculum,
     ConfigMisc
 )

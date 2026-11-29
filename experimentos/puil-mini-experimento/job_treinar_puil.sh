@@ -59,8 +59,8 @@ echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
-python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_full.yaml --reset
+python /students/luiz.abatitucci/llms/src/treinar.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_full.yaml --reset
 
-python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_lora.yaml --reset
+python /students/luiz.abatitucci/llms/src/treinar.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_lora.yaml --reset
 
 echo "=== Job finalizado: $(date) ==="

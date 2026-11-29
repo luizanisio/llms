@@ -56,10 +56,10 @@ echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
-#python $SRC_DIR/treinar_unsloth.py --treinar $BASE_DIR/04_treinar_d_mini_ff_lora.yaml
+#python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_d_mini_ff_lora.yaml
 
-python $SRC_DIR/treinar_unsloth.py --treinar $BASE_DIR/04_treinar_b.yaml
+python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_b.yaml
 
-python $SRC_DIR/treinar_unsloth.py --treinar $BASE_DIR/04_treinar_c.yaml
+python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_c.yaml
 
 echo "=== Job finalizado: $(date) ==="

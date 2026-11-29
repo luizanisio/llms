@@ -15,6 +15,7 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 |---|---|
 | `util_tiktoken.py` | Token counting via tiktoken for cost estimation (training reports) |
 | `util_ckan.py` | CKAN dataset loading and API interaction (coleta do dataset STJ / Summa) |
+| `teste_ambiente.py` | Environment check — packages and versions, CUDA, GPU, flash attention/SDPA; prints install hints for anything missing (`python src/teste_ambiente.py`) |
 
 ### Módulos movidos para o pacote `lb-ds`
 
@@ -33,45 +34,36 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 Removidos: `util_bertscore_service.py` (sem uso) e `util/get_git.py` (substituído por `pip install lb-ds`).
 `util_prompt.py` foi movido para `src2/`.
 
-### Training Pipeline (Unsloth / HF / vLLM)
+### Training Pipeline (HF Transformers + PEFT + TRL)
 
 | File / Module | Role |
 |---|---|
-| `treinar_unsloth.py` | Main fine-tuning class (`LLMsTrainer`) using Unsloth + QLoRA/full |
-| `treinar_unsloth_actions.py` | CLI action dispatcher (`--info`, `--stats`, `--treinar`, `--reset`, etc.) |
-| `treinar_unsloth_pipeline.py` | Curriculum learning pipeline with unified state/metrics tracking |
-| `treinar_unsloth_util.py` | YAML config loader/validator (`YamlTreinamento`) and folder-based dataset loader |
-| `treinar_unsloth_dataset.py` | Dataset loading, validation, and preparation for curriculum-based training |
-| `treinar_unsloth_datasets_relatorio.py` | Dataset inspection and statistical report generator |
-| `treinar_unsloth_chat.py` | Chat template manager (template selection, dataset formatting, train-on-responses-only) |
-| `treinar_unsloth_export.py` | Export and inference engine — predict (HF/vLLM/Unsloth), interactive inference, LoRA merge |
-| `treinar_unsloth_fusao.py` | Weights fusion utilities (merge checkpoints and progressive unfreezing boundaries) |
-| `treinar_unsloth_avaliar.py` | Evaluation and statistics for trained models |
-| `treinar_unsloth_graficos.py` | Chart generation for training metrics (loss curves, token-distribution boxplots) |
-| `treinar_unsloth_report.py` | Markdown report generator for training runs |
-| `treinar_unsloth_historico.py` | Training history manager — versioned YAML snapshots, event log files |
-| `treinar_unsloth_logging.py` | Centralized logging configuration (levels, timestamps, file + console output) |
-| `treinar_unsloth_monitor.py` | Resource monitor — continuous RAM/GPU tracking during predictions |
-| `treinar_unsloth_dicas.py` | Inline documentation hints injected into YAML configuration files |
+| `treinar.py` | Main fine-tuning entry point and class (`LLMsTrainer`): LoRA/QLoRA, Full FT, curriculum and fusion via HF Transformers + PEFT + TRL |
+| `treinar_actions.py` | CLI action dispatcher (`--info`, `--stats`, `--treinar`, `--reset`, etc.) |
+| `treinar_pipeline.py` | Curriculum learning pipeline with unified state/metrics tracking |
+| `treinar_util.py` | YAML config loader/validator (`YamlTreinamento`) and folder-based dataset loader |
+| `treinar_dataset.py` | Dataset loading, validation, and preparation for curriculum-based training |
+| `treinar_datasets_relatorio.py` | Dataset inspection and statistical report generator |
+| `treinar_export.py` | Export and inference engine — predict (HF/vLLM/Ollama), interactive inference, LoRA merge |
+| `treinar_fusao.py` | Weights fusion utilities (merge checkpoints and progressive unfreezing boundaries) |
+| `treinar_avaliar.py` | Evaluation and statistics for trained models |
+| `treinar_graficos.py` | Chart generation for training metrics (loss curves, token-distribution boxplots) |
+| `treinar_report.py` | Markdown report generator for training runs |
+| `treinar_historico.py` | Training history manager — versioned YAML snapshots, event log files |
+| `treinar_logging.py` | Centralized logging configuration (levels, timestamps, file + console output) |
+| `treinar_monitor.py` | Resource monitor — continuous RAM/GPU tracking during predictions |
+| `treinar_dicas.py` | Inline documentation hints injected into YAML configuration files |
 | `treinar_model_loader.py` | Model loading via HF Transformers + PEFT (base & LoRA), 4-bit/8-bit quantization. |
 | `treinar_chat_templates.py` | Native HF chat-template module — auto-detects template by model family |
-| `treinar_realizar_predicoes.py` | Prediction and interactive inference classes for LLM models (HF, vLLM via `lbds.extracao.vllm_inference`, Unsloth, Ollama) |
+| `treinar_realizar_predicoes.py` | Prediction and interactive inference classes for LLM models (HF, vLLM via `lbds.extracao.vllm_inference`, Ollama) |
 | `treinar_to_ollama.py` | Ollama Modelfile generator for importing merged HF models into Ollama |
+| `treinar_consolidar_graficos.py` | Collects the training charts of an experiment into `treinos/graficos/` (optionally regenerating them with `treinar.py --graficos`) |
+| `treinar_revisar_saidas.py` | Summarizes extraction outputs (`.parquet`) per protocol and writes `RESUMO_EXTRACOES.md` |
 
 ### Componentes Secundários (`src2/`)
 
-| File / Module | Role |
-|---|---|
-| `util_agentes.py` | Agent orchestration helpers (planning, memory, directed review) |
-| `util_prompt.py` | Legacy local HF/Unsloth prompt helper (`Prompt`, `UtilLLM`) used by `generate.py` / `teste_cuda.py` |
-| `util_ckan_teste.py` | Test scripts for CKAN dataset fetching |
-| `teste_ambiente.py`, `teste_cuda.py` | Environment and CUDA checks |
-| `treinar_gemma3.py` | Gemma-3 specific fine-tuning configuration |
-| `exportar_gguf.py` | GGUF export utility using Unsloth for quantized conversion |
-| `inst_deps_treina.py` | Automated dependency installer for training (Colab-aware) |
-| `generate.py` | Entry point for running single-prompt and JAMEX pipelines |
-| `debug_dataset_format.py` | Debug script — simulates dataset loading and chat-template formatting |
-| `debug_template.py` | Debug script — applies chat template to inspect formatted conversation output |
+Scripts auxiliares e de experimentação fora do pipeline principal (jobs de ambiente do cluster,
+experimentos com Unsloth, protótipos). Veja [`src2/README.md`](../src2/README.md).
 
 Os testes das utilidades de comparação/avaliação migraram para `lb-ds/tests/`.
 
@@ -79,8 +71,8 @@ Os testes das utilidades de comparação/avaliação migraram para `lb-ds/tests/
 
 | File | Description |
 |---|---|
-| `treinar_unsloth.md` | Full documentation for the training package (Gemma-3, Deepseek, Llama, Qwen fine-tuning via YAML) |
-| `treinar_unsloth_unfreeze_fusao.md` | Progressive unfreezing and fusion documentation |
+| `treinar.md` | Full documentation for the training package (Gemma-3, Deepseek, Llama, Qwen fine-tuning via YAML) |
+| `treinar_unfreeze_fusao.md` | Progressive unfreezing and fusion documentation |
 | `treinar_readme_ollama.md` | Step-by-step guide to export a model to HF safetensors, convert to GGUF, and import into Ollama |
 | `util_ckan.md` | Documentation for the CKAN data handling utilities |
 
@@ -92,7 +84,8 @@ vazios): [`lb-ds/docs`](https://github.com/luizanisio/lb-ds/tree/main/docs).
 | File | Description |
 |---|---|
 | `requirements.txt` | Python dependencies (training stack + `lb-ds` sem extras) |
-| `requirements-unsloth.txt` | Python dependencies specific to the Unsloth training pipeline |
+| `requirements_sem_versao.txt` | Same packages without pinned versions (see `experimentos/README.md`) |
+| `requirements_mini.txt` | Minimal set without the training stack (torch/transformers), for API-based extraction and comparison |
 
 ## Important
 

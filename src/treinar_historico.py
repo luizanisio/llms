@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Módulo de histórico de treinamento para o pacote treinar_unsloth.
+Módulo de histórico de treinamento (treinar.py).
 
 Centraliza a criação e atualização dos arquivos de histórico na pasta
 'treinamento' dentro do diretório de saída do modelo:
@@ -29,7 +29,7 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -44,7 +44,7 @@ class HistoricoTreinamento:
             yaml_path: Caminho absoluto para o YAML de treinamento
             alias: Alias do modelo (para nomear pasta 'treinamento (<alias>)')
         """
-        from treinar_unsloth_util import resolver_pasta_treinamento
+        from treinar_util import resolver_pasta_treinamento
         
         self.output_dir = output_dir
         self.yaml_path = os.path.abspath(yaml_path)
@@ -228,7 +228,7 @@ class HistoricoTreinamento:
                 linhas.append(f"- **dropout:** {getattr(config, 'lora_dropout', 'N/A')}")
                 modules = getattr(config, "target_modules", [])
                 if isinstance(modules, str) and modules.startswith("(?:"):
-                    modules_str = "Unsloth Default (Todos os módulos lineares)"
+                    modules_str = "Regex (todos os módulos lineares)"
                 else:
                     modules_str = str(modules)
                 linhas.append(f"- **Target Modules:** {modules_str}")

@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_d19.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_d19.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_d19.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_d19.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Protocolo D19)

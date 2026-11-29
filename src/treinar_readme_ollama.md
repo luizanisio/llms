@@ -10,7 +10,7 @@ converter para GGUF com llama.cpp, e importar no Ollama.
 Exporte em **16-bit** (recomendado para conversão GGUF):
 
 ```bash
-python treinar_unsloth.py treina_meu_modelo.yaml --merge --quant 16bit
+python treinar_avaliar.py treina_meu_modelo.yaml --merge --quant 16bit
 ```
 
 > **⚠️ Importante**: modelos exportados em 4-bit (BitsAndBytes) **não** são
@@ -163,7 +163,7 @@ curl http://localhost:11434/api/chat -d '{
 ## Resumo do fluxo
 
 ```
-treinar_unsloth.py --merge --quant 16bit
+treinar_avaliar.py --merge --quant 16bit
           │
           ▼
    HF safetensors + Modelfile

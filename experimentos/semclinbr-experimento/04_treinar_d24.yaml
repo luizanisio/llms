@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_d24.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_d24.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_d24.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_d24.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 7B (Protocolo D24)
@@ -185,7 +185,7 @@ treinamento:
   #| e observar a curva de LR por grupo com detalhe suficiente.
   eval_steps: 5%
 
-  #| ATENÇÃO: `efetivo` MANDA. _aplicar_batch_size_auto (src/treinar_unsloth_util.py)
+  #| ATENÇÃO: `efetivo` MANDA. _aplicar_batch_size_auto (src/treinar_util.py)
   #| recalcula grad_batch_size = efetivo / (batch_size x n_gpus) e SOBRESCREVE o valor
   #| escrito abaixo. Com efetivo=16 e batch_size=1 em 1 GPU, o acúmulo real é 16.
   batch_size:

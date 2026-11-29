@@ -8,7 +8,7 @@ Pode ser executado:
 
 Funcionalidades:
   1. Detecta YAMLs de treinamento (contêm chaves 'modelo' e 'treinamento')
-  2. Oferece regenerar os gráficos antes de consolidar (via treinar_unsloth.py --graficos)
+  2. Oferece regenerar os gráficos antes de consolidar (via treinar.py --graficos)
   3. Copia PNGs das subpastas <pasta>/treinamento/ para graficos/(<protocolo>)<arquivo>.png
 
 Exemplo de renomeação:
@@ -92,8 +92,8 @@ def listar_yamls_treinamento(pasta_experimento: Path) -> list[Path]:
 
 
 def regenerar_graficos(yamls: list[Path], pasta_experimento: Path) -> None:
-    """Executa treinar_unsloth.py --graficos para cada YAML."""
-    script = Path(__file__).resolve().parent / "treinar_unsloth.py"
+    """Executa treinar.py --graficos para cada YAML."""
+    script = Path(__file__).resolve().parent / "treinar.py"
     if not script.exists():
         print(f"  ⚠️  Script não encontrado: {script}")
         return

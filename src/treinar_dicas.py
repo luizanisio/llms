@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Módulo de dicas para o pacote treinar_unsloth.py
+Módulo de dicas para o pacote treinar.py
 Contém constantes e funções para injeção de dicas em arquivos YAML de configuração.
 
 Funções:
@@ -33,8 +33,7 @@ DICAS_YAML = {
     "treinamento": """#| =========================================================================
 #| TREINAMENTO
 #| =========================================================================
-#| Configurações de hiperparâmetros. Defaults do Unsloth são otimizados.
-#| Guia: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide""",
+#| Configurações de hiperparâmetros.""",
     
     "lora": """#| =========================================================================
 #| LORA (Low-Rank Adaptation)
@@ -86,7 +85,7 @@ DICAS_YAML = {
     "treinamento/warmup_steps": """#| Passos de aquecimento. Recomendado: 5-10% do total de steps.
 #| [7B] Aumentar para 10-20 steps em modelos maiores.""",
     "treinamento/weight_decay": "#| Decaimento de peso (regularização). Padrão 0.01.",
-    "treinamento/optim": """#| Otimizador. Padrão Unsloth: 'adamw_8bit'.
+    "treinamento/optim": """#| Otimizador. Padrão: 'adamw_8bit' (bitsandbytes).
 #| Outras opções: 'adamw_torch', 'paged_adamw_8bit'.""",
     "treinamento/lr_scheduler_type": """#| Scheduler. 'linear': decaimento constante (estável).
 #| 'cosine': decaimento suave (melhor convergência final em >1 época).""",
@@ -104,7 +103,7 @@ DICAS_YAML = {
     "lora/alpha": """#| Alpha: Escala do ajuste. Recomendado: igual a r ou 2*r.
 #| Ex: r=16 -> alpha=32.""",
     "lora/target_modules": "#| Módulos alvo. Recomendado: todos os lineares (q,k,v,o,gate,up,down) para melhor qualidade.",
-    "lora/dropout": "#| Regularização. Unsloth otimizado para 0, mas use 0.1 se notar overfitting.",
+    "lora/dropout": "#| Regularização. Padrão 0.05; use 0.1 se notar overfitting.",
 }
 
 

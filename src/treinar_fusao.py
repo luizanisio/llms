@@ -31,7 +31,7 @@ Este módulo agrupa todo o código específico da fusão:
   consistência do resume.
 
 Imports pesados (trl/transformers/torch/datasets) são feitos de forma tardia
-para que a carga do YAML (que importa ConfigFusao via treinar_unsloth_util)
+para que a carga do YAML (que importa ConfigFusao via treinar_util)
 continue leve.
 """
 
@@ -43,7 +43,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -216,7 +216,7 @@ def construir_dataset_fundido(etapas: list, fusao: ConfigFusao,
 # Grupos de parâmetros e gating
 # ---------------------------------------------------------------------------
 
-# Regex idêntico ao de treinar_unsloth.py: casa "model.layers.N." e também o
+# Regex idêntico ao de treinar.py: casa "model.layers.N." e também o
 # prefixo PEFT "base_model.model.model.layers.N.".
 _RE_IDX_CAMADA = re.compile(r"\.layers\.(\d+)\.")
 

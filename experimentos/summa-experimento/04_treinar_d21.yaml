@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_d21.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_d21.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_d21.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_d21.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Protocolo D21)
@@ -17,7 +17,7 @@
 # Orçamento: (fácil+médio+difícil = N) × 2 + completo N × 2 = 4N instâncias.
 # Ambiente: H100 80GB (1 GPU via Slurm)
 # Requisito: código com suporte ao modo FUSÃO (Plano_codificacao_fusao.md +
-#            src/treinar_unsloth_unfreeze_fusao.md)
+#            src/treinar_unfreeze_fusao.md)
 #
 # NOTAS:
 # - No modo FUSÃO as etapas NÃO podem declarar tipo/learning_rate/batch_size/

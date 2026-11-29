@@ -8,11 +8,11 @@ Treinar Gemma‑3, Deepseek, Llhama, Qwen usando HuggingFace Transformers + PEFT
         + TRL‑SFTTrainer de forma configurável por yaml.
 
 Uso:
-    python treinar_unsloth.py [CONFIG.yaml] [--treinar] [--reset]
+    python treinar.py [CONFIG.yaml] [--treinar] [--reset]
 
 * Se CONFIG.yaml for omitido, exibe menu interativo para seleção do arquivo.
 * Se nenhuma ação for informada, exibe menu interativo de ações de treinamento.
-* Para avaliação, predição e exportação, use: treinar_unsloth_avaliar.py
+* Para avaliação, predição e exportação, use: treinar_avaliar.py
 * O código utilizará automaticamente todas as GPUs disponíveis,
   sendo gerenciado pelo ambiente do sistema operacional.
   Para isolar as GPUs que serão usadas, defina a variável de ambiente para o tensorflow CUDA_VISIBLE_DEVICES = <IDs das GPUs>.
@@ -32,8 +32,8 @@ Exemplo de YAML gerado automaticamente:
 ```yaml
 dataset_train_path: "../dataset/data/dados_unificados_sm_treino.parquet"
 train_prompt_col: "messages"
-base_model_name: "unsloth/gemma-3-12b-it-unsloth-bnb-4bit"
-output_dir: "../modelos/gemma-3-12b-refleg20k-v01"
+base_model_name: "Qwen/Qwen2.5-7B-Instruct"
+output_dir: "../modelos/qwen2.5-7b-refleg20k-v01"
 batch_size: 2
 grad_batch_size: 5
 num_train_epochs: 1
@@ -68,8 +68,7 @@ import dataclasses
 import yaml
 import torch
 
-# Nota: Não precisamos mais desabilitar torch.compile (era necessário apenas para Unsloth)
-# Mantido para compatibilidade com sistemas sem compilador C
+# torch.compile permanece habilitado. Em sistemas sem compilador C, descomente:
 # os.environ["TORCH_COMPILE_DISABLE"] = "1"
 # try:
 #     import torch._dynamo
@@ -98,8 +97,8 @@ import pandas as pd
 
 
 # Sistema de logging centralizado
-from treinar_unsloth_logging import get_logger, configurar_logging, log_separador, log_bloco
-from treinar_unsloth_monitor import MonitorRecursos
+from treinar_logging import get_logger, configurar_logging, log_separador, log_bloco
+from treinar_monitor import MonitorRecursos
 
 try:
     from datasets import Dataset
@@ -156,12 +155,12 @@ import numpy as np
 from datetime import datetime
 from copy import deepcopy
 
-# Novo módulo para carregamento de modelos (substitui Unsloth)
+# Carregamento de modelos (HF Transformers + PEFT, quantização bitsandbytes)
 from treinar_model_loader import ModelLoader, QuantizationConfig
 
 # Import da nova classe de configuração YAML e Gerador de Relatório
-from treinar_unsloth_util import YamlTreinamento, calcular_rouge_l
-from treinar_unsloth_report import GeradorRelatorio
+from treinar_util import YamlTreinamento, calcular_rouge_l
+from treinar_report import GeradorRelatorio
 from treinar_chat_templates import TreinarChatTemplate, get_data_collator_for_completion_only
 from lbds.core.util import UtilEnv, Util
 from lbds.core.print_utils import print_cores, exibir_menu_opcoes
@@ -290,7 +289,7 @@ class MetricsLoggerCallback(TrainerCallback):
             retomada: Se True, preserva métricas anteriores (não trunca arquivo)
             modelo_alias: Alias do modelo (para nomear pasta 'treinamento (<alias>)')
         """
-        from treinar_unsloth_util import resolver_pasta_treinamento
+        from treinar_util import resolver_pasta_treinamento
         
         self.output_dir = output_dir
         _treino_dir = resolver_pasta_treinamento(output_dir, modelo_alias)
@@ -1118,7 +1117,7 @@ class GlobalEvalCallback(TrainerCallback):
 # ---------------------------------------------------------------------------
 
 class LLMsTrainer:
-    """Encapsula o fluxo de fine‑tuning de LLMs com LoRA e Unsloth."""
+    """Encapsula o fluxo de fine‑tuning de LLMs (LoRA/QLoRA ou Full) com HF Transformers + PEFT + TRL."""
 
     # Chaves obrigatórias no formato flat (para compatibilidade do método para_config_flat)
     # REQUIRED_KEYS removido pois validação é feita nos dataclasses
@@ -1160,12 +1159,12 @@ class LLMsTrainer:
         # Pipeline Universal: etapas e rastreamento unificado
         # Usa apenas etapas treináveis (tipo não-vazio); etapas com tipo vazio
         # são usadas apenas pelo predict para cópia de predições por etapa.
-        from treinar_unsloth_pipeline import CurriculumTracker
+        from treinar_pipeline import CurriculumTracker
         self._etapas = self._yaml_config.curriculum_treino
         self._tracker = CurriculumTracker(self._yaml_config.modelo.saida)
         
         # Histórico de treinamento
-        from treinar_unsloth_historico import HistoricoTreinamento
+        from treinar_historico import HistoricoTreinamento
         self._historico = HistoricoTreinamento(
             output_dir=self._yaml_config.modelo.saida,
             yaml_path=cfg_path,
@@ -1431,8 +1430,7 @@ class LLMsTrainer:
         # - Pacote flash-attn instalado: usa kernels customizados (flash_attention_2)
         # - Caso contrário: Fallback para EAGER. IMPORTANTE: Não usar SDPA para fallback em LoRA bfloat16
         #   pois o kernel SDPA nativo do PyTorch no Hopper/H100 causa overflow e NaN loss no step 0
-        #   quando combinado com adaptadores LoRA em bfloat16! (Isso não acontecia com o unsloth porque ele
-        #   tinha seus próprios kernels triton).
+        #   quando combinado com adaptadores LoRA em bfloat16!
         if use_flash_attn:
             if _FLASH_ATTN_PACOTE_DISPONIVEL:
                 attn_impl = "flash_attention_2"
@@ -1473,7 +1471,7 @@ class LLMsTrainer:
         tokenizer = None
 
         # Detecta tipo de modelo na pasta de saída
-        from treinar_unsloth_actions import _detectar_tipo_modelo_saida
+        from treinar_actions import _detectar_tipo_modelo_saida
         tipo_saida = _detectar_tipo_modelo_saida(lora_model_path)
 
         # Tentativa 1: Carregar modelo LoRA já treinado (para retomada de treinamento)
@@ -1896,8 +1894,7 @@ class LLMsTrainer:
             print_cores(f'<cinza> - train_on_responses_only ATIVADO (treina apenas nas respostas do assistant)</cinza>', color_auto=False)
 
         # Configuração de argumentos de treino
-        # Nota: Usamos TrainingArguments padrão ou SFTConfig se disponível no unsloth
-        # Para garantir compatibilidade, usamos TrainingArguments que é base
+        # SFTConfig (TRL) estende TrainingArguments com os parâmetros específicos de SFT
         from trl import SFTConfig
         
         import trl
@@ -1931,7 +1928,7 @@ class LLMsTrainer:
             metric_for_best_model="eval_loss",  # Explícito: melhor modelo = menor eval_loss
             greater_is_better=False,  # Menor eval_loss é melhor
             report_to="none",
-            gradient_checkpointing=True,  # Ativa gradient checkpointing (era "unsloth" antes)
+            gradient_checkpointing=True,  # Ativa gradient checkpointing
             gradient_checkpointing_kwargs={"use_reentrant": False},  # Evita stream mismatch
             remove_unused_columns=False,
             dataloader_drop_last=False,
@@ -2000,7 +1997,7 @@ class LLMsTrainer:
         # Modo FUSÃO: FusaoTrainer (sampler sequencial + gating de LR por grupos).
         # Sem fusao_ctx, a classe é o SFTTrainer atual — nenhum comportamento muda.
         if fusao_ctx is not None:
-            from treinar_unsloth_fusao import get_fusao_trainer_cls
+            from treinar_fusao import get_fusao_trainer_cls
             _trainer_cls = get_fusao_trainer_cls()
             _trainer_kwargs = {"fusao_ctx": fusao_ctx}
         else:
@@ -2017,7 +2014,7 @@ class LLMsTrainer:
         )
         
         # Aplica train_on_responses_only se configurado
-        # O Unsloth SFTTrainer tokeniza o dataset (text → input_ids/attention_mask)
+        # O SFTTrainer (TRL) tokeniza o dataset (text → input_ids/attention_mask)
         # e define DataCollatorForLanguageModeling (sem labels).
         # train_on_responses_only mapeia o dataset adicionando labels com -100 nas
         # posições do prompt e tokens reais nas respostas do assistant.
@@ -2118,7 +2115,7 @@ class LLMsTrainer:
         # (via dict eval_dataset na construção) e extraído em _global_ds_tokenized acima.
         self._global_eval_callback = None
         if _global_ds_tokenized is not None and len(_global_ds_tokenized) > 0:
-            from treinar_unsloth_util import resolver_pasta_treinamento
+            from treinar_util import resolver_pasta_treinamento
             _treino_dir = resolver_pasta_treinamento(output_dir, self._yaml_config.modelo.alias)
             metrics_file = os.path.join(_treino_dir, "training_metrics.jsonl")
             self._global_eval_callback = GlobalEvalCallback(
@@ -2158,7 +2155,7 @@ class LLMsTrainer:
         # 6. MarcadoresVirtuaisCallback (modo FUSÃO): eventos de span ao cruzar
         # cada fronteira virtual + curva de LR por grupo quando há gating.
         if fusao_ctx is not None and fusao_ctx.get("spans_meta"):
-            from treinar_unsloth_fusao import get_marcadores_virtuais_cls
+            from treinar_fusao import get_marcadores_virtuais_cls
             _lr_log_path = ""
             if fusao_ctx.get("grupos"):
                 _lr_log_path = os.path.join(self._yaml_config.treinamento_dir, "fusao_lr_grupos.jsonl")
@@ -3212,7 +3209,7 @@ class LLMsTrainer:
         9. Salvamento e estatísticas — fluxo existente; curriculum_state.json
            NÃO é usado no modo fundido (um único run).
         """
-        from treinar_unsloth_fusao import (
+        from treinar_fusao import (
             construir_dataset_fundido, montar_grupos_gating, tabela_grupos_gating,
             hash_fusao, salvar_fusao_spans, verificar_hash_resume, corte_da_etapa,
         )
@@ -3686,7 +3683,7 @@ class LLMsTrainer:
                 linhas.append("")
             
             linhas.append("---")
-            linhas.append(f"*Gerado automaticamente por treinar_unsloth.py em {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*")
+            linhas.append(f"*Gerado automaticamente por treinar.py em {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*")
             
             # Grava o arquivo
             resumo_path = os.path.join(out_dir, "RESUMO_TREINO.md")
@@ -4054,7 +4051,7 @@ class LLMsTrainer:
                 print(f"  - {adapter['nome']}: r={adapter['r']}, alpha={adapter['alpha']}")
                 modules = adapter['target_modules']
                 if isinstance(modules, str) and len(modules) > 50 and modules.startswith("(?:"):
-                     modules_str = "Unsloth Default (Todos os módulos lineares)"
+                     modules_str = "Regex (todos os módulos lineares)"
                 else:
                      modules_str = str(modules)
                 print(f"    Modules: {modules_str}")
@@ -4068,7 +4065,7 @@ class LLMsTrainer:
 # ---------------------------------------------------------------------------
 
 class LLMsDataset:
-    """Gerencia datasets para fine‑tuning de LLMs com Unsloth."""
+    """Gerencia datasets para fine‑tuning de LLMs."""
 
     def __init__(self, path: str = None, prompt_col: str = None, tokenizer=None, 
                  max_seq_length: int = 4096, data: list = None):
@@ -4390,8 +4387,8 @@ def _create_default_cfg(path: str) -> None:
             "env_chave_criptografia": "",
         },
         "modelo": {
-            "base_model_name": "unsloth/gemma-3-12b-it-unsloth-bnb-4bit",
-            "saida": "../modelos/gemma-3-12b-refleg20k-v01",
+            "base_model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "saida": "../modelos/qwen2.5-1.5b-refleg20k-v01",
         },
         "treinamento": {
             "flash_attention_2": True,
@@ -4444,7 +4441,7 @@ def _modo_interativo_treinar(yaml_path: str):
     Returns:
         Nome da ação escolhida ou None se cancelou
     """
-    from treinar_unsloth_actions import (
+    from treinar_actions import (
         _exibir_cabecalho_modelo, _verificar_modelo_treinado, _verificar_checkpoints_existem,
         _detectar_tipo_modelo_saida,
     )
@@ -4519,7 +4516,7 @@ def _cli() -> None:
   
 Sem argumentos: modo interativo (seleciona YAML e ação via menu).
 
-Para avaliação, predição e exportação, use: treinar_unsloth_avaliar.py
+Para avaliação, predição e exportação, use: treinar_avaliar.py
 
 Exemplos:
   %(prog)s                                 # Modo interativo completo
@@ -4595,7 +4592,7 @@ Exemplos:
 
     # --- Injeção de dicas (antes de CUDA) ---
     if args.dicas:
-        from treinar_unsloth_actions import executar_injetar_dicas
+        from treinar_actions import executar_injetar_dicas
         executar_injetar_dicas(cfg_path)
 
     # --- Info CUDA ---
@@ -4605,7 +4602,7 @@ Exemplos:
         logger.warning("CUDA não disponível — treinamento será na CPU (muito mais lento)")
 
     # --- Importa ações de treinamento ---
-    from treinar_unsloth_actions import executar_treinar, executar_reset
+    from treinar_actions import executar_treinar, executar_reset
     
     # --- Identifica se há ação explícita ---
     tem_acao_explicita = args.treinar or args.reset or args.datasets or args.graficos
@@ -4613,7 +4610,7 @@ Exemplos:
     if args.graficos and not args.treinar and not args.reset:
         # Modo apenas gráficos: regenera a partir dos dados em disco
         yaml_config = YamlTreinamento(cfg_path)
-        from treinar_unsloth_avaliar import gerar_graficos_estatisticos
+        from treinar_avaliar import gerar_graficos_estatisticos
         report_path = gerar_graficos_estatisticos(yaml_config)
         if report_path:
             logger.info(f"\n✅ Relatório estatístico gerado: {report_path}")
@@ -4623,7 +4620,7 @@ Exemplos:
     
     if args.datasets and not args.treinar and not args.reset:
         # Modo apenas dry-run: gera relatório e sai
-        from treinar_unsloth_datasets_relatorio import gerar_relatorio_datasets
+        from treinar_datasets_relatorio import gerar_relatorio_datasets
         gerar_relatorio_datasets(cfg_path, print_console=True)
         sys.exit(0)
     

@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Utilitários para o pacote treinar_unsloth.py
+Utilitários para o pacote treinar.py
 Inclui a classe YamlTreinamento para validação e carregamento de configurações YAML.
 
 Classes:
@@ -416,7 +416,7 @@ class ConfigCurriculum:
     """Configuração completa do curriculum (única forma de entrada de dados).
 
     ``fusao`` (bloco ``curriculum.fusao``) controla o modo FUNDIDO: todas as
-    etapas em um único trainer.train() (ver treinar_unsloth_fusao.py). O tipo
+    etapas em um único trainer.train() (ver treinar_fusao.py). O tipo
     é Any para manter a carga do YAML leve (import tardio de ConfigFusao);
     ausente/ativo=False ⇒ comportamento SEGMENTADO atual, byte-a-byte idêntico.
     """
@@ -425,7 +425,7 @@ class ConfigCurriculum:
     entrada: ConfigEntrada = field(default_factory=ConfigEntrada)
     divisao: ConfigDivisao = field(default_factory=ConfigDivisao)
     validacao: ConfigValidacao = field(default_factory=ConfigValidacao)
-    fusao: Any = None  # ConfigFusao (treinar_unsloth_fusao); None só até o parse
+    fusao: Any = None  # ConfigFusao (treinar_fusao); None só até o parse
 
 
 
@@ -482,14 +482,14 @@ class YamlTreinamento:
         self._aplicar_batch_size_auto()
         
         # Gerenciador de datasets
-        from treinar_unsloth_dataset import DatasetTreinamento
+        from treinar_dataset import DatasetTreinamento
         self.dataset_manager = DatasetTreinamento(
             config_curriculum=self.curriculum_config,
             config_misc=self.misc
         )
         
         # Pipeline Universal: normaliza configuração em lista de etapas
-        from treinar_unsloth_pipeline import construir_etapas
+        from treinar_pipeline import construir_etapas
         self._curriculum: list = construir_etapas(self)
 
         # Modo FUSÃO: valida o contrato (chaves proibidas por etapa, pace_epochs,
@@ -498,7 +498,7 @@ class YamlTreinamento:
         _fusao = self.curriculum_config.fusao
         _fusao_ativa = bool(_fusao and _fusao.ativo)
         if _fusao_ativa:
-            from treinar_unsloth_fusao import validar_fusao
+            from treinar_fusao import validar_fusao
             validar_fusao(_fusao, [e for e in self._curriculum if e.is_treinavel])
 
         # Usa o arquivo da primeira etapa treinável como divisao padrão e aplica
@@ -719,7 +719,7 @@ class YamlTreinamento:
         # Modo FUSÃO (curriculum.fusao): default ConfigFusao() com ativo=False
         # preserva o comportamento segmentado atual. Import tardio para manter
         # a carga do YAML leve quando a fusão não é usada.
-        from treinar_unsloth_fusao import processar_config_fusao
+        from treinar_fusao import processar_config_fusao
         fusao = processar_config_fusao(curriculum_raw)
 
         return ConfigCurriculum(
@@ -980,7 +980,7 @@ class YamlTreinamento:
         self.treinamento.grad_batch_size = grad
         
         # Log informativo
-        from treinar_unsloth_logging import get_logger
+        from treinar_logging import get_logger
         _logger = get_logger(__name__)
         if efetivo_real == efetivo_desejado:
             _logger.info(
@@ -1152,7 +1152,7 @@ class YamlTreinamento:
         max_new = _ceil128(max_new)
 
         # max_tokens fixo para geração nas predições: maior output do dataset + folga.
-        # Usado por todas as engines (HF, vLLM, Unsloth, Ollama) como limite
+        # Usado por todas as engines (HF, vLLM, Ollama) como limite
         # uniforme, permitindo ao modelo gerar livremente sem cap artificial.
         # Fórmula: max(128, maior_output_tokens_do_dataset) + 256
         if tem_colunas and max_output_obs > 0:
@@ -1341,9 +1341,9 @@ class YamlTreinamento:
 # ---------------------------------------------------------------------------
 # Dicas e Comentários para os Templates YAML
 # ---------------------------------------------------------------------------
-# (Código movido para treinar_unsloth_dicas.py)
+# (Código movido para treinar_dicas.py)
 
-from treinar_unsloth_dicas import injetar_dicas_yaml, DICAS_YAML
+from treinar_dicas import injetar_dicas_yaml, DICAS_YAML
 
 
 
@@ -1388,7 +1388,7 @@ def criar_yaml_exemplo_curriculum(caminho: str) -> None:
             }
         },
         "modelo": {
-            "base_model_name": "unsloth/Qwen2.5-1.5B-Instruct",
+            "base_model_name": "Qwen/Qwen2.5-1.5B-Instruct",
             "saida": "./modelos/meu_modelo"
         },
         "treinamento": {
@@ -1426,17 +1426,18 @@ def criar_yaml_exemplo_curriculum(caminho: str) -> None:
 # Validação Interativa
 # ---------------------------------------------------------------------------
 
-# Lista de modelos base comuns para sugestão
+# Lista de modelos base comuns para sugestão (repositórios oficiais do HF Hub;
+# os de google/ e meta-llama/ exigem aceitar a licença no Hub e um HF_TOKEN)
 MODELOS_BASE_COMUNS = [
-    "unsloth/Qwen2.5-0.5B-Instruct",
-    "unsloth/Qwen2.5-1.5B-Instruct",
-    "unsloth/Qwen2.5-3B-Instruct",
-    "unsloth/Qwen2.5-7B-Instruct",
-    "unsloth/gemma-3-4b-it",
-    "unsloth/Llama-3.2-1B-Instruct",
-    "unsloth/Llama-3.2-3B-Instruct",
-    "unsloth/DeepSeek-R1-Distill-Qwen-1.5B",
-    "unsloth/DeepSeek-R1-Distill-Qwen-7B",
+    "Qwen/Qwen2.5-0.5B-Instruct",
+    "Qwen/Qwen2.5-1.5B-Instruct",
+    "Qwen/Qwen2.5-3B-Instruct",
+    "Qwen/Qwen2.5-7B-Instruct",
+    "google/gemma-3-4b-it",
+    "meta-llama/Llama-3.2-1B-Instruct",
+    "meta-llama/Llama-3.2-3B-Instruct",
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
 ]
 
 
@@ -1769,7 +1770,7 @@ if __name__ == "__main__":
     import argparse
     
     parser = argparse.ArgumentParser(
-        description="Utilitários para treinar_unsloth.py",
+        description="Utilitários para treinar.py",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemplos de uso:

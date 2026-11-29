@@ -7,10 +7,10 @@ progressivo) e **execução contínua** (modo fusão) do framework de treinament
 design, os dois modos de execução, exemplos YAML completos e checklists de verificação.
 
 **Arquivos-chave do framework:**
-- [`treinar_unsloth_fusao.py`](file:///mnt/d/wsl_dev/llms/src/treinar_unsloth_fusao.py) — `ConfigFusao`, validador, dataset fundido, grupos de gating, `FusaoTrainer`, callback de marcadores, guarda de hash do resume.
-- [`treinar_unsloth.py`](file:///mnt/d/wsl_dev/llms/src/treinar_unsloth.py) — `_aplicar_unfreeze_parcial()` (congelamento real), `_aplicar_regime_fusao()` (regime único do run fundido), `_train_fundido()` (orquestração).
-- [`treinar_unsloth_pipeline.py`](file:///mnt/d/wsl_dev/llms/src/treinar_unsloth_pipeline.py) — `EtapaCurriculum` (campos `unfreeze_layers_from` / `unfreeze_layers_pct`), parse dual, whitelist `_CHAVES_ETAPA_VALIDAS`.
-- [`treinar_model_loader.py`](file:///mnt/d/wsl_dev/llms/src/treinar_model_loader.py) — `ModelLoader` (carregamento base, LoRA, merge).
+- [`treinar_fusao.py`](treinar_fusao.py) — `ConfigFusao`, validador, dataset fundido, grupos de gating, `FusaoTrainer`, callback de marcadores, guarda de hash do resume.
+- [`treinar.py`](treinar.py) — `_aplicar_unfreeze_parcial()` (congelamento real), `_aplicar_regime_fusao()` (regime único do run fundido), `_train_fundido()` (orquestração).
+- [`treinar_pipeline.py`](treinar_pipeline.py) — `EtapaCurriculum` (campos `unfreeze_layers_from` / `unfreeze_layers_pct`), parse dual, whitelist `_CHAVES_ETAPA_VALIDAS`.
+- [`treinar_model_loader.py`](treinar_model_loader.py) — `ModelLoader` (carregamento base, LoRA, merge).
 
 ---
 
@@ -566,7 +566,7 @@ lora:
 ### 9.1 Dry-run com `--datasets`
 
 ```bash
-python src/treinar_unsloth.py --datasets meu_config.yaml
+python src/treinar.py --datasets meu_config.yaml
 ```
 
 Confirma o parse, a listagem das etapas/spans e o contrato de validação **sem alocar GPU**.

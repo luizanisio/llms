@@ -52,7 +52,7 @@ seaborn
 # Se a versão do editável diferir da fixada aqui, um novo pip install -r a troca pela do PyPI.
 lb-ds
 # bert_score: métricas BERTScore do lb-ds usando o torch deste ambiente
-# rouge-score: também usado diretamente pelo treino (treinar_unsloth_util.py)
+# rouge-score: também usado diretamente pelo treino (treinar_util.py)
 bert_score
 rouge-score
 

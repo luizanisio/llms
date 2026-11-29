@@ -3,7 +3,6 @@ Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
 Módulo de templates de chat usando HuggingFace Transformers nativo.
-Substitui a dependência do unsloth.chat_templates, mantendo funcionalidade similar.
 
 Funcionalidades:
 - Aplicação de chat templates nativos

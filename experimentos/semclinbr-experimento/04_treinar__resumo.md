@@ -18,13 +18,13 @@ SUMMA — é isso que permite a leitura paralela do README §7.6.
 | Divisão | `dados/divisao_Gold_Qwen7B.csv` (gerada pelo passo 03) |
 
 > **`batch_size.efetivo` manda em `grad_batch_size`.** `_aplicar_batch_size_auto`
-> (src/treinar_unsloth_util.py:958) recalcula `grad_batch_size = efetivo /
+> (src/treinar_util.py) recalcula `grad_batch_size = efetivo /
 > (batch_size × n_gpus)` e **sobrescreve** o valor escrito no YAML — o número ao
 > lado de `grad_batch_size:` é documentação, não configuração. Com `efetivo: 16`
 > e `batch_size: 1` em 1 GPU, o acúmulo real é 16 e o lote efetivo é 16, o mesmo
 > que os 17 protocolos já treinados do SUMMA registram em `modelo_info.md`.
 >
-> **O override por etapa não recalcula o acúmulo.** `treinar_unsloth.py:2641`
+> **O override por etapa não recalcula o acúmulo.** `_aplicar_etapa_curriculum()` (src/treinar.py)
 > troca `batch_size` da etapa mas mantém o `grad_batch_size` global. Aqui isso é
 > inócuo porque o `batch_size` global já é 1 e toda etapa que declara
 > `batch_size: 1` repete o mesmo valor — as 123 etapas rodam em lote efetivo 16.

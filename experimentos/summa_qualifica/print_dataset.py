@@ -3,7 +3,7 @@ import os
 sys.path.append("../../src")
 import pandas as pd
 # Import da nova classe de configuração YAML
-from treinar_unsloth_util import YamlTreinamento, TIPO_ENTRADA_PASTAS
+from treinar_util import YamlTreinamento, TIPO_ENTRADA_PASTAS
 from util import UtilEnv, UtilCriptografia
 
 # carrega o env

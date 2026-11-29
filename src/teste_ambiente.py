@@ -4,11 +4,12 @@ Autor: Luiz Anísio
 Verifica dependências, versões e recursos do ambiente de treinamento/avaliação.
 Exibe dicas de instalação para pacotes ausentes.
 
-Uso:
-    python teste_ambiente.py
-    conda run -n treina python src2/teste_ambiente.py
+Uso (a partir da raiz llms/):
+    python src/teste_ambiente.py
+    conda run -n treina python src/teste_ambiente.py
 """
 
+import os
 import sys
 import importlib.metadata
 import importlib.util
@@ -189,14 +190,6 @@ _linha(
 )
 _linha("sentence-transformers", _versao("sentence-transformers"))
 
-# Unsloth (opcional — só para export GGUF / predição legada)
-_linha(
-    "unsloth",
-    _versao("unsloth"),
-    obrigatorio=False,
-    dica="pip install -r requirements-unsloth.txt   # apenas para export GGUF / predição legada",
-)
-
 # ---------------------------------------------------------------------------
 # Avaliação e comparação
 # ---------------------------------------------------------------------------
@@ -275,7 +268,8 @@ if _ausentes_obrigatorios:
     print(f"\n  {_ERR}  Obrigatórios ausentes:")
     for p in _ausentes_obrigatorios:
         print(f"       • {p}")
-    print(f"\n     Instale via: TMPDIR=/var/tmp pip install -r requirements.txt")
+    _req = os.path.relpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements.txt"))
+    print(f"\n     Instale via: TMPDIR=/var/tmp pip install -r {_req}")
 
 if _ausentes_opcionais:
     print(f"\n  {_OPT}  Opcionais ausentes (ver dicas acima):")

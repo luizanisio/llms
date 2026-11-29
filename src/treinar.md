@@ -1,7 +1,7 @@
 # Processamento Completo de LLMs (Treinamento, Predição e Avaliação)
 
 ## 🎯 Objetivo do Módulo (Visão Geral)
-O pacote `treinar_unsloth.py` forma o núcleo de um ecossistema completo para fine-tuning, inferência e avaliação estatística de Modelos LLM (como Gemma-3, Qwen, Deepseek e Llama). O foco central é permitir a orquestração desde o Treinamento SFT unificado rodando sob baixo custo (Unsloth) atravessando até um Pipeline de Predição local e remota (vLLM, Ollama), tudo sem a necessidade de codificação manual — orquestrado unicamente por perfis YAML de alto nível.
+O pacote `treinar.py` forma o núcleo de um ecossistema completo para fine-tuning, inferência e avaliação estatística de Modelos LLM (como Gemma-3, Qwen, Deepseek e Llama). O foco central é permitir a orquestração desde o Treinamento SFT unificado (HuggingFace Transformers + PEFT + TRL, com QLoRA para GPUs com menos memória) até um Pipeline de Predição local e remota (vLLM, Ollama), tudo sem a necessidade de codificação manual — orquestrado unicamente por perfis YAML de alto nível.
 
 ## 🚀 Funcionalidades Principais
 - **Treinamento Multiestágios (Curriculum Learning)**: Defina arquivos diferentes para estágios subsequentes do seu aprendizado limitando o loss ou épocas de avanço automático para refino iterativo sem interrupção.
@@ -13,15 +13,15 @@ O pacote `treinar_unsloth.py` forma o núcleo de um ecossistema completo para fi
 A interface é unificada por uma TUI rica rodando com Menu Interativo caso você não informe os parâmetros.
 ```bash
 # === MODO MENU INTERATIVO (Recomendado) ===
-python src/treinar_unsloth.py
-python src/treinar_unsloth_avaliar.py
+python src/treinar.py
+python src/treinar_avaliar.py
 
 # === TREINAMENTO ===
-python src/treinar_unsloth.py meu_config.yaml --treinar
+python src/treinar.py meu_config.yaml --treinar
 
 # === AVALIAÇÃO e ESTATÍSTICA ===
 # Gera insights visuais profundos sobre o Dataset, Context Length ideal, uso de tokens.
-python src/treinar_unsloth_avaliar.py meu_config.yaml --stats
+python src/treinar_avaliar.py meu_config.yaml --stats
 
 # === PREDIÇÃO EM LOTE ===
 # Faz o modelo prever respostas para todos os datasets de teste (usando o motor super-rápido vLLM por padrão)
@@ -56,7 +56,7 @@ O comportamento de todos os scripts transita em volta do seu YAML. Os principais
     - `warmup_steps`: (Opcional) Sobrepõe o `warmup_steps` global apenas nesta etapa. Cada etapa reconstrói o `SFTTrainer` do zero, o que **zera os momentos do Adam e reinicia o scheduler cosine** — uma rampa de aquecimento por etapa (~50-100 steps, recomendação da literatura de ReLoRA) mitiga o degrau de loss na fronteira. Atenção à sentinela: o valor "não informado" é `-1`, não `0`, porque `warmup_steps: 0` é uma escolha legítima ("sem warmup nesta etapa"). O global é restaurado a cada etapa, então um override não vaza para as seguintes.
     - `unfreeze_layers_from`: (Opcional) **Descongelamento progressivo** — treina apenas os blocos transformer a partir de um corte, congelando os inferiores. Aceita dois formatos: índice absoluto (`21`) ou percentual de blocos **congelados** (`75%`, que congela os primeiros 75% e treina os 25% finais). Válido **apenas** em etapas `tipo: "full"` — em etapas LoRA a capacidade já é controlada pelo rank do adaptador, e a tentativa levanta `ValueError` na carga do YAML. Ver a seção [Descongelamento Progressivo](#-descongelamento-progressivo-progressive-unfreezing) para a política completa.
 
-  > **Proteção contra typos:** as chaves aceitas em cada item de `divisao` são validadas contra uma whitelist (`_CHAVES_ETAPA_VALIDAS` em `treinar_unsloth_pipeline.py`). Qualquer chave desconhecida gera um **warning explícito** no log, listando as válidas. Sem isso, um typo em `unfreeze_layers_from` desativaria o recurso silenciosamente e o experimento rodaria como full tradicional sem ninguém perceber.
+  > **Proteção contra typos:** as chaves aceitas em cada item de `divisao` são validadas contra uma whitelist (`_CHAVES_ETAPA_VALIDAS` em `treinar_pipeline.py`). Qualquer chave desconhecida gera um **warning explícito** no log, listando as válidas. Sem isso, um typo em `unfreeze_layers_from` desativaria o recurso silenciosamente e o experimento rodaria como full tradicional sem ninguém perceber.
 
 - **`treinamento`**:
   - `max_seq_length`: Comprimento máximo de sequência. Se **omitido ou 0**, o sistema auto-estima a partir de `max(token_total)` dos CSVs de divisão + 10% margem, arredondado para múltiplo de 128. Se o CSV não possuir a coluna `token_total`, falha com instrução para definir manualmente. Se **definido > 0**, funciona como teto que trunca instâncias maiores. Quando o global é auto-estimado, cada etapa do curriculum também recebe um valor auto-estimado a partir do seu próprio CSV (otimizando memória por etapa).
@@ -189,8 +189,8 @@ O sistema não corrige isso automaticamente (alterar o fluxo de merge seria inva
 
 ### Arquivos Chave
 
-- `treinar_unsloth.py` → `_save_model()` (merge incondicional para mistos), `_load_model()` (uso do full local), `_aplicar_etapa_curriculum()` (merge preventivo antes de descarte da memória).
-- `treinar_unsloth_actions.py` → `_detectar_tipo_modelo_saida()` (identifica se a saída é Lora puro ou Full auto-contido).
+- `treinar.py` → `_save_model()` (merge incondicional para mistos), `_load_model()` (uso do full local), `_aplicar_etapa_curriculum()` (merge preventivo antes de descarte da memória).
+- `treinar_actions.py` → `_detectar_tipo_modelo_saida()` (identifica se a saída é Lora puro ou Full auto-contido).
 
 ---
 
@@ -327,8 +327,8 @@ Dados e capacidade progridem **juntos**: pouca capacidade para conteúdo simples
 
 ### Arquivos Chave
 
-- `treinar_unsloth_pipeline.py` → `EtapaCurriculum` (campos `unfreeze_layers_from` / `unfreeze_layers_pct` / `warmup_steps`), `construir_etapas()` (parse dual, whitelist de chaves, validação de tipo), `_CHAVES_ETAPA_VALIDAS`.
-- `treinar_unsloth.py` → `_aplicar_unfreeze_parcial()` (resolução do percentual + política de congelamento), `_aplicar_etapa_curriculum()` (integração no ramo `full`, override de `warmup_steps`), `train()` (`global_defaults` com anti-vazamento de overrides entre etapas).
+- `treinar_pipeline.py` → `EtapaCurriculum` (campos `unfreeze_layers_from` / `unfreeze_layers_pct` / `warmup_steps`), `construir_etapas()` (parse dual, whitelist de chaves, validação de tipo), `_CHAVES_ETAPA_VALIDAS`.
+- `treinar.py` → `_aplicar_unfreeze_parcial()` (resolução do percentual + política de congelamento), `_aplicar_etapa_curriculum()` (integração no ramo `full`, override de `warmup_steps`), `train()` (`global_defaults` com anti-vazamento de overrides entre etapas).
 
 ---
 
@@ -336,7 +336,7 @@ Dados e capacidade progridem **juntos**: pouca capacidade para conteúdo simples
 
 ### Contexto
 
-Após a migração do Unsloth para HuggingFace Transformers + PEFT + TRL, duas otimizações de memória foram integradas como opções configuráveis no YAML:
+Sobre o stack HuggingFace Transformers + PEFT + TRL, duas otimizações de memória estão integradas como opções configuráveis no YAML:
 
 ```yaml
 treinamento:
@@ -367,7 +367,7 @@ Se você estiver rodando **Full FT** e precisar contornar a limitação de VRAM 
 
 **Consequência arquitetural:** `outputs.logits` retorna `None` quando o Liger Kernel está ativo (os logits nunca são materializados).
 
-**Arquivo:** `treinar_model_loader.py` → `ModelLoader.load_base_model()` (carregamento), `treinar_unsloth.py` (validação e patches).
+**Arquivo:** `treinar_model_loader.py` → `ModelLoader.load_base_model()` (carregamento), `treinar.py` (validação e patches).
 
 #### Decisão 1: Múltiplas GPUs — Fail-fast com RuntimeError
 
@@ -397,17 +397,17 @@ Ambos estão protegidos por `if not self.args.use_liger_kernel`, mas esse parâm
 
 **Problema descoberto — double patching:** `use_liger_kernel=True` no `SFTConfig` faz o **TRL re-aplicar** os patches do Liger por conta própria, incluindo a **fused cross-entropy**. Quando o model loader já carregou o modelo com `AutoLigerKernelForCausalLM` tendo *propositalmente desativado* a fused CE (o que ele faz sempre que `attn_implementation != "flash_attention_2"`, para evitar NaN com SDPA), o TRL a reabilita por cima — e o loss vira NaN imediatamente.
 
-**Decisão atual:** `use_liger_kernel=False` fixo no `SFTConfig` ([treinar_unsloth.py:1880](treinar_unsloth.py#L1880)). O Liger é aplicado **num único lugar** — o model loader, via `AutoLigerKernelForCausalLM` — e o TRL não participa dessa decisão.
+**Decisão atual:** `use_liger_kernel=False` fixo no `SFTConfig` (montado em `LLMsTrainer._build_trainer()`, [treinar.py](treinar.py)). O Liger é aplicado **num único lugar** — o model loader, via `AutoLigerKernelForCausalLM` — e o TRL não participa dessa decisão.
 
 **Consequência a conhecer:** com `use_liger_kernel=False`, os blocos de entropia e token accuracy do TRL **sempre executam**. Se a fused CE estiver ativa, `outputs.logits` é `None` e o monkey-patch abaixo cobre o caso. Se a fused CE estiver **desativada** (sem `flash-attn` real), os logits são materializados e esses blocos passam a operar sobre um tensor grande — ver [Custo de VRAM quando a fused CE está desativada](#custo-de-vram-quando-a-fused-cross-entropy-está-desativada).
 
-**Rede de segurança:** Um monkey-patch de `entropy_from_logits` permanece ativo no nível do módulo (`treinar_unsloth.py`, linhas 108-130), retornando `torch.tensor(0.0)` quando `logits is None`. Este patch é seguro mesmo sem Liger — é um passthrough transparente (único `is None` check, overhead de nanossegundos). Com `use_liger_kernel=False` no `SFTConfig`, ele deixou de ser apenas uma proteção defensiva e passou a ser o mecanismo **efetivo** que evita o crash quando a fused CE está ativa.
+**Rede de segurança:** Um monkey-patch de `entropy_from_logits` permanece ativo no nível do módulo (`_safe_entropy_from_logits`, logo após os imports de [treinar.py](treinar.py)), retornando `torch.tensor(0.0)` quando `logits is None`. Este patch é seguro mesmo sem Liger — é um passthrough transparente (único `is None` check, overhead de nanossegundos). Com `use_liger_kernel=False` no `SFTConfig`, ele deixou de ser apenas uma proteção defensiva e passou a ser o mecanismo **efetivo** que evita o crash quando a fused CE está ativa.
 
 ---
 
 ### Custo de VRAM quando a fused cross-entropy está desativada
 
-O loader desativa `cross_entropy` e `fused_linear_cross_entropy` do Liger sempre que `attn_implementation != "flash_attention_2"` ([treinar_model_loader.py:179-185](treinar_model_loader.py#L179-L185)) — ou seja, **em qualquer máquina sem o pacote `flash-attn` instalado**, mesmo com `flash_attention_2: true` no YAML (o YAML expressa intenção; o fallback é `eager`/SDPA). O aviso aparece no log:
+O loader desativa `cross_entropy` e `fused_linear_cross_entropy` do Liger sempre que `attn_implementation != "flash_attention_2"` (`ModelLoader.load_base_model()`, [treinar_model_loader.py](treinar_model_loader.py)) — ou seja, **em qualquer máquina sem o pacote `flash-attn` instalado**, mesmo com `flash_attention_2: true` no YAML (o YAML expressa intenção; o fallback é `eager`/SDPA). O aviso aparece no log:
 
 ```
 ⚠️  Liger Kernel: desativando cross_entropy pois flash_attention_2 está desativado (evita NaN no eval loss com SDPA)
@@ -474,10 +474,10 @@ O YAML `04_treinar_d_mini_uf.yaml` (pubmed-experimento) documenta esse orçament
 
 O backend é estritamente Orientado a Objetos mesclando uma série de Helpers e Composers baseados em CLI para garantir modularização limpa das responsabilidades:
 
-1. **Ações Independentes (`treinar_unsloth_actions.py`)**: Desacopla a camada CLI crua dos motores reais de fine-tuning para focar *apenas Treinar*.
-2. **Avaliação Fina e Estatísticas (`treinar_unsloth_avaliar.py`)**: Roda isolado garantindo que não há vazamento do cache rico de grafos e Autogradients pesados do Unsloth que derrubam o VRAM no torch.
-3. **Motores de Predição Abstratos (`treinar_realizar_predicoes.py`)**: Hierarquia `UtilPredicao` (Base ABC) com implementações estendidas concretas: `UtilPredicaoHF` e robustamente em massa com `UtilPredicaoVLLM`.
-4. **Gerenciadores Automáticos (`treinar_unsloth_dataset.py`, `pipeline.py`)**: Roteadores e carregadores da malha de Curriculum. Operam criptos (Fernet), fail-fast checks por YAMLs corrompidos. `CurriculumTracker` rastreia conclusão imutável por sessões.
+1. **Ações Independentes (`treinar_actions.py`)**: Desacopla a camada CLI crua dos motores reais de fine-tuning para focar *apenas Treinar*.
+2. **Avaliação Fina e Estatísticas (`treinar_avaliar.py`)**: Roda em processo separado do treino, de modo que predições e estatísticas não disputam VRAM com o grafo de autograd e os estados do otimizador do treinamento.
+3. **Motores de Predição Abstratos (`treinar_realizar_predicoes.py`)**: Hierarquia `UtilPredicao` (Base ABC) com implementações concretas: `UtilPredicaoHF`, `UtilPredicaoVLLM` (em massa) e `UtilPredicaoOllama` (API local).
+4. **Gerenciadores Automáticos (`treinar_dataset.py`, `treinar_pipeline.py`)**: Roteadores e carregadores da malha de Curriculum. Operam criptos (Fernet), fail-fast checks por YAMLs corrompidos. `CurriculumTracker` rastreia conclusão imutável por sessões.
 
 ## 🚧 Limitações Técnicas Operacionais Conhecidas
 
@@ -494,6 +494,6 @@ O vLLM barra compilações de contextos maiores que a chave declarada de treinam
 As próximas features ou evoluções estruturais para novos Pesquisadores que entrarem no Hub de desenvolvimento se guiam pelos seguintes North-Stars:
 
 - **Evolução FSDP e Motores Multi-GPU via Data Parallel Simples**
-  O HuggingFace Trainer implementa nativamente DDP. No estado atual, mantivemos e forçamos o paralelismo de `device_map="sequential"` local unindo ao hack explícito `UNSLOTH_COMPILE_DISABLE=1` impedindo do Dynamo Torch causar erro global estourando exception nas Fused Cross Entropy Losses que o unsloth aplica de forma chunkada nativamente incompatível na GPU cruzada. Em próximos episódios, deve valer a pena investir em rodar e expor YAML flags para custom DeepSpeed (ZeRO) acoplada numa call `__main__` compatível para paralelismo.
+  O HuggingFace Trainer implementa nativamente DDP. No estado atual, o treino usa paralelismo de modelo num único processo (`device_map="auto"`, camadas distribuídas entre as GPUs), e a fused cross-entropy do Liger é desligada automaticamente nesse modo para evitar *device mismatch* (ver a seção do Liger Kernel). Vale investir em expor no YAML opções de DDP/DeepSpeed (ZeRO)/FSDP, com um `__main__` compatível com `accelerate launch`/`torchrun`.
 - **Implementar suporte Universal Multimodal (QVL-Visuals ou LLama 3.2 Vision)**
   A malha Dataset e `Curriculum.Entrada` foram pensados ao redor de colunas String (Input/Output). O roadmap almeja que `entrada.formato_imagem` abra uma dimensão onde a API envia tensores de imagem e os motores abstratos de `treinar_realizar_predicoes.py` manipulem embeddings visuais mantendo as mesmas métricas quantitativas limpas da malha preexistente.

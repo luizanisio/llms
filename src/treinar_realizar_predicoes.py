@@ -10,7 +10,6 @@ Hierarquia:
     UtilPredicao (ABC)
       ├── UtilPredicaoHF        — HuggingFace Transformers (LLMsTrainer)
       ├── UtilPredicaoVLLM      — vLLM (batch nativo com PagedAttention)
-      ├── UtilPredicaoUnsloth   — Unsloth (FastLanguageModel.for_inference)
       └── UtilPredicaoOllama    — Ollama (API local)
 
 Saída padronizada (compatível com get_resposta de lbds.extracao.clientes_api):
@@ -53,15 +52,15 @@ _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
-from treinar_unsloth_logging import get_logger, log_separador
-from treinar_unsloth_util import YamlTreinamento, FORMATO_SAIDA_JSON
-from treinar_unsloth_actions import (
+from treinar_logging import get_logger, log_separador
+from treinar_util import YamlTreinamento, FORMATO_SAIDA_JSON
+from treinar_actions import (
     _exibir_cabecalho_modelo,
     _verificar_modelo_treinado,
     _detectar_tipo_modelo_saida,
     _perguntar_confirmacao,
 )
-from treinar_unsloth_export import (
+from treinar_export import (
     _construir_mapa_etapas,
     _copiar_para_pastas_etapas,
     _registro_ja_exportado,
@@ -245,7 +244,7 @@ class UtilPredicao(ABC):
     def _iniciar_monitor(self, nome_arquivo: str = "memoria_predicao") -> None:
         """Inicia monitoramento de RAM/GPU em thread separada."""
         try:
-            from treinar_unsloth_monitor import MonitorRecursos
+            from treinar_monitor import MonitorRecursos
             output_dir = self.yaml_config.modelo.saida
             os.makedirs(output_dir, exist_ok=True)
             self._monitor = MonitorRecursos(
@@ -894,7 +893,7 @@ class UtilPredicaoHF(UtilPredicao):
         return self._verificar_modelo_e_decidir_base()
 
     def carregar_modelo(self) -> None:
-        from treinar_unsloth import LLMsTrainer
+        from treinar import LLMsTrainer
 
         logger.info("<azul>\n🔄 Carregando modelo via LLMsTrainer...</azul>")
         self._iniciar_monitor("memoria_predicao_hf")
@@ -953,7 +952,7 @@ class UtilPredicaoVLLM(UtilPredicao):
                 logger.error("❌ vLLM não está instalado! Instale com: pip install vllm")
                 return False
         except ImportError:
-            logger.error("❌ Módulo treinar_vllm_inference não encontrado!")
+            logger.error("❌ Módulo lbds.extracao.vllm_inference não encontrado!")
             return False
         return self._verificar_modelo_e_decidir_base()
 
@@ -961,7 +960,7 @@ class UtilPredicaoVLLM(UtilPredicao):
         import torch
         from lbds.extracao.vllm_inference import VLLMInferenceEngine, get_recommended_config
 
-        # Libera memória GPU de processos anteriores (ex: modelo HF/Unsloth
+        # Libera memória GPU de processos anteriores (ex: modelo HF
         # ainda carregado, ou caches CUDA residuais) antes de inicializar
         # o vLLM, que precisa de um bloco contíguo de VRAM.
         self._liberar_memoria_gpu()
@@ -1227,122 +1226,6 @@ class UtilPredicaoVLLM(UtilPredicao):
 
 
 # ============================================================================
-# UtilPredicaoUnsloth — Unsloth (FastLanguageModel.for_inference)
-# ============================================================================
-
-class UtilPredicaoUnsloth(UtilPredicao):
-    """Predição via Unsloth com FastLanguageModel.for_inference (2x mais rápido)."""
-
-    NOME_ENGINE = "unsloth"
-    ICONE = "⚡"
-
-    def __init__(self, yaml_path: str, usar_base: bool = False):
-        super().__init__(yaml_path, usar_base)
-        self._tokenizer = None
-        # Contexto estimado (já calculado na base class via _ctx_info)
-        self._unsloth_context = self._ctx_info["contexto"]
-        self._ctx_fonte = self._ctx_info["fonte"]
-
-    def _preparar_para_execucao(self) -> bool:
-        try:
-            from unsloth import FastLanguageModel  # noqa: F401
-        except ImportError:
-            logger.error("❌ Módulo unsloth não encontrado! Instale com: pip install unsloth")
-            return False
-        return self._verificar_modelo_e_decidir_base()
-
-    def carregar_modelo(self) -> None:
-        import shutil as _shutil
-        import torch
-        from unsloth import FastLanguageModel
-
-        # Garante compilador C para triton
-        if not os.environ.get('CC'):
-            cc_path = _shutil.which('gcc') or _shutil.which('cc')
-            if cc_path:
-                os.environ['CC'] = cc_path
-
-        self._iniciar_monitor("memoria_predicao_unsloth")
-
-        model_name = self.yaml_config.modelo.base if self.usar_base else self.yaml_config.modelo.saida
-        logger.info(f"<azul>\n⚡ Carregando modelo com unsloth...</azul>")
-        logger.info(f"<cinza>   Modelo: {model_name}</cinza>")
-        if not self.usar_base and self._tipo_modelo_saida:
-            logger.info(f"<cinza>   Tipo: {self._tipo_modelo_saida.upper()} fine-tuned</cinza>")
-        logger.info(f"<cinza>   Contexto Unsloth: {self._unsloth_context} ({self._ctx_fonte})</cinza>")
-        logger.info(f"<cinza>   Max Tokens Predict: {self._max_tokens_predict}</cinza>")
-
-        ini = time.time()
-        model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=model_name,
-            max_seq_length=self._unsloth_context,
-            dtype=None,
-            load_in_4bit=self.yaml_config.treinamento.nbits == 4,
-        )
-        FastLanguageModel.for_inference(model)
-        logger.info(f"<verde>   ✅ Modelo carregado com unsloth em {time.time() - ini:.1f}s</verde>")
-        logger.info(f"<cinza>   ⚡ FastLanguageModel.for_inference() ativado</cinza>")
-
-        if tokenizer.pad_token is None:
-            tokenizer.pad_token = tokenizer.eos_token
-
-        self._modelo = model
-        self._tokenizer = tokenizer
-        self._modelo_carregado = True
-
-    def predizer(self, messages: list, prompt_texto: str) -> Dict[str, Any]:
-        import torch
-
-        tempo_inicio = time.time()
-        try:
-            chat_msgs = [{"role": "user", "content": prompt_texto}]
-            inputs = self._tokenizer.apply_chat_template(
-                chat_msgs,
-                tokenize=True,
-                add_generation_prompt=True,
-                return_tensors="pt",
-            ).to(self._modelo.device)
-
-            # Trunca se exceder contexto (reservando max_tokens_predict para geração)
-            max_input_len = max(128, self._unsloth_context - self._max_tokens_predict)
-            if inputs.shape[1] > max_input_len:
-                inputs = inputs[:, :max_input_len]
-
-            input_length = inputs.shape[1]
-            attention_mask = torch.ones_like(inputs)
-            # max_tokens FIXO baseado no maior output do dataset + folga.
-            # A truncagem acima garante que input + max_tokens_predict ≤ contexto.
-            max_new_tokens = self._max_tokens_predict
-
-            with torch.inference_mode():
-                outputs = self._modelo.generate(
-                    input_ids=inputs,
-                    attention_mask=attention_mask,
-                    max_new_tokens=max_new_tokens,
-                    temperature=0.01,
-                    top_k=2,
-                    do_sample=False,
-                )
-            tempo = time.time() - tempo_inicio
-
-            resposta = self._tokenizer.decode(outputs[0][input_length:], skip_special_tokens=True)
-            output_tokens = len(outputs[0]) - input_length
-
-            return {
-                'resposta': resposta,
-                'usage': {
-                    'prompt_tokens': input_length,
-                    'completion_tokens': output_tokens,
-                    'total_tokens': input_length + output_tokens,
-                },
-                'model': self.nome_modelo_usado(),
-                'tempo': tempo,
-            }
-        except Exception as e:
-            return {'erro': f'{type(e).__name__}: {e}', 'model': self.nome_modelo_usado(), 'tempo': time.time() - tempo_inicio}
-
-
-# ============================================================================
 # UtilPredicaoOllama — Ollama API local
 # ============================================================================
 
@@ -1474,7 +1357,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Testar predições com diferentes engines")
     parser.add_argument("yaml_path", help="Caminho para o arquivo YAML de configuração")
-    parser.add_argument("--engine", choices=["hf", "vllm", "unsloth", "ollama"], default="hf",
+    parser.add_argument("--engine", choices=["hf", "vllm", "ollama"], default="hf",
                         help="Engine de predição (default: hf)")
     parser.add_argument("--predict", action="store_true", help="Executar predições (exportação em lote)")
     parser.add_argument("--modelo", type=int, metavar="N", help="Inferência interativa com N exemplos")
@@ -1485,7 +1368,6 @@ if __name__ == "__main__":
     ENGINES = {
         'hf': UtilPredicaoHF,
         'vllm': UtilPredicaoVLLM,
-        'unsloth': UtilPredicaoUnsloth,
         'ollama': UtilPredicaoOllama,
     }
 
@@ -1501,4 +1383,4 @@ if __name__ == "__main__":
         
     # Exemplos de uso:
     # python treinar_realizar_predicoes.py config.yaml --engine hf --predict
-    # python ../../src/treinar_realizar_predicoes.py treinar_3060_curriculo.yaml --engine unsloth --modelo 1
+    # python ../../src/treinar_realizar_predicoes.py 04_treinar_b.yaml --engine vllm --modelo 1

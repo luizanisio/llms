@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_b_local.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_b_local.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_b_local.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_b_local.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Direto / sem Curriculum)
@@ -92,7 +92,7 @@ modelo:
 #| =========================================================================
 #| TREINAMENTO
 #| =========================================================================
-#| Configurações de hiperparâmetros (Unsloth).
+#| Configurações de hiperparâmetros.
 treinamento:
   flash_attention_2: true   # Atenção O(n) em VRAM em vez de O(n²)
   liger_kernel: true        # Fused cross-entropy, RoPE, RMSNorm (~40% menos pico de VRAM)

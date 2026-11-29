@@ -75,7 +75,7 @@ for CONFIG in "${CONFIGS[@]}"; do
     echo "=> Já treinado. Arquivo $LOSS_FILE encontrado. Pulando."
   else
     echo "=> Arquivo $LOSS_FILE não encontrado. Iniciando treinamento..."
-    python $SRC_DIR/treinar_unsloth.py --treinar "$BASE_DIR/$CONFIG"
+    python $SRC_DIR/treinar.py --treinar "$BASE_DIR/$CONFIG"
   fi
 done
 

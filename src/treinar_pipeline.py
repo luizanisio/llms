@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 from dataclasses import dataclass, field, asdict
 
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 
 logger = get_logger(__name__)
 

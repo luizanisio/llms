@@ -11,7 +11,7 @@ usando llama.cpp. Veja treinar_ollama_readme.md para instruções completas.
 """
 
 import os
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 
 logger = get_logger(__name__)
 

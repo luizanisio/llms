@@ -4,7 +4,7 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-Módulo centralizado de logging para o projeto treinar_unsloth.
+Módulo centralizado de logging do pipeline de treinamento (treinar*.py).
 
 Fornece:
 - Logger configurável com níveis (DEBUG, INFO, WARNING, ERROR)
@@ -13,7 +13,7 @@ Fornece:
 - Configuração via variável de ambiente ou parâmetro
 
 Uso:
-    from treinar_unsloth_logging import get_logger, configurar_logging
+    from treinar_logging import get_logger, configurar_logging
     
     # Configura nível global (opcional, padrão INFO)
     configurar_logging(nivel="DEBUG")
@@ -42,10 +42,10 @@ from lbds.core.print_utils import aplicar_cores
 # ---------------------------------------------------------------------------
 
 # Nome do logger raiz do projeto
-LOGGER_NAME = "treinar_unsloth"
+LOGGER_NAME = "treinar"
 
 # Variável de ambiente para configurar nível de log
-ENV_LOG_LEVEL = "UNSLOTH_LOG_LEVEL"
+ENV_LOG_LEVEL = "TREINAR_LOG_LEVEL"
 
 # Níveis de log válidos
 NIVEIS_VALIDOS = {

@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar_unsloth.py --treinar 04_treinar_d23.yaml
-# Executar com: python ../../src/treinar_unsloth.py --datasets 04_treinar_d23.yaml
+# Executar com: python ../../src/treinar.py --treinar 04_treinar_d23.yaml
+# Executar com: python ../../src/treinar.py --datasets 04_treinar_d23.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Protocolo D23)
@@ -16,7 +16,7 @@
 # Orçamento: 4 × 1 época × N = 4N instâncias (igual a D20/D21/D22).
 # Ambiente: H100 80GB (1 GPU via Slurm)
 # Requisito: código com suporte ao modo FUSÃO (Plano_codificacao_fusao.md +
-#            src/treinar_unsloth_unfreeze_fusao.md)
+#            src/treinar_unfreeze_fusao.md)
 #
 # NOTAS:
 # - pace_epochs: 1 em todos os spans (dataset completo em cada um) mantém o

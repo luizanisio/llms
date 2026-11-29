@@ -12,7 +12,7 @@ Fornece:
 - Suporte para múltiplas GPUs (soma das memórias)
 
 Uso:
-    from treinar_unsloth_monitor import MonitorRecursos
+    from treinar_monitor import MonitorRecursos
     
     monitor = MonitorRecursos(output_dir="./saida")
     
@@ -88,7 +88,7 @@ class MonitorRecursos:
             nome_arquivo: Nome base dos arquivos de saída
             alias: Alias do modelo (para nomear pasta 'treinamento (<alias>)')
         """
-        from treinar_unsloth_util import resolver_pasta_treinamento
+        from treinar_util import resolver_pasta_treinamento
         
         self.output_dir = output_dir
         self.intervalo = intervalo_segundos
@@ -257,7 +257,7 @@ class MonitorRecursos:
             return ""
         
         try:
-            from treinar_unsloth_graficos import GraficoMonitor
+            from treinar_graficos import GraficoMonitor
             
             # Prepara dados
             tempos = [(m.timestamp - self._tempo_inicio) for m in self._metricas]

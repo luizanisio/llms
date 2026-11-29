@@ -12,7 +12,7 @@
 # Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 29/11/2026.
 # Obs.     : a seção `treinamento` traz padrões (épocas, LR, max_seq_length, batch); os campos
 #            de cada etapa em `curriculum.divisao` têm prioridade. Os valores acima são os efetivos.
-# Executar : python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_full.yaml --reset
+# Executar : python ../../src/treinar.py --treinar 04_treinar_puil_full.yaml --reset
 # ==========================================================================
 
 misc:

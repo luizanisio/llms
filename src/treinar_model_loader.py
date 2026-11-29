@@ -4,8 +4,7 @@ Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
 Módulo para carregamento de modelos usando HuggingFace Transformers + PEFT.
-Substitui a dependência do Unsloth, priorizando simplicidade e compatibilidade
-com múltiplas GPUs (DDP, DeepSpeed, FSDP).
+Prioriza simplicidade e compatibilidade com múltiplas GPUs (DDP, DeepSpeed, FSDP).
 
 Classes:
     - ModelLoader: Carregamento de modelos base e LoRA
@@ -32,7 +31,7 @@ from peft import (
     prepare_model_for_kbit_training,
 )
 
-from treinar_unsloth_logging import get_logger
+from treinar_logging import get_logger
 from lbds.core.print_utils import print_cores
 
 logger = get_logger(__name__)
