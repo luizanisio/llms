@@ -669,7 +669,7 @@ teste formal sustentando a comparação entre experimentos.
    ISOCÓRICAS", "TRAQUEOSTOMIZADA", termos farmacológicos e dispositivos).
    Trata-se de instâncias **não anotadas**, não de documentos genuinamente vazios.
    **Decisão conservadora:** descartar os três casos do pipeline de comparação e
-   treinamento. O método `_filtro_origem` de `util_json_carga.py` já os exclui
+   treinamento. O método `_filtro_origem` de `lbds.comparacao.json_carga` já os exclui
    automaticamente ao detectar que todos os campos do gabarito são listas vazias,
    reduzindo o corpus efetivo de 1.000 para **997 instâncias** em
    `divisao_Gold_Qwen7B.csv`. Incluí-los introduziria ruído: o gabarito vazio

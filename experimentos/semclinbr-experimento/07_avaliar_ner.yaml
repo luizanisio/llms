@@ -1,7 +1,7 @@
 # ==========================================================================
 # Trilha NER-F1 — variável primária declarada no README §6
 # ==========================================================================
-# O comparar_extracoes.py mede similaridade textual (BERTScore/ROUGE) sobre o
+# O lbds-comparar mede similaridade textual (BERTScore/ROUGE) sobre o
 # JSON de saída. Isso ordena o currículo (passo 03) e alimenta os gráficos e a
 # análise bayesiana (passo 06), mas NÃO é o F1 de reconhecimento de entidades
 # que o corpus SemClinBr exige e que os sistemas publicados (CRF de Souza et

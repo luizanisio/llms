@@ -43,10 +43,9 @@ from datetime import datetime
 
 import torch
 
-import util  # garante que a pasta src está no sys.path
-from util import UtilEnv, Util
+from lbds.core.util import UtilEnv, Util
 from treinar_unsloth_logging import get_logger, configurar_logging, log_separador, log_bloco
-from util_print import print_cores, exibir_menu_opcoes
+from lbds.core.print_utils import print_cores, exibir_menu_opcoes
 from treinar_unsloth_util import (
     YamlTreinamento, FORMATO_SAIDA_JSON
 )
@@ -836,7 +835,7 @@ def _modo_interativo_avaliar(yaml_path: str) -> Optional[str]:
     ollama_base_modelo_ok = False
     if ollama_ok or ollama_base_ok:
         try:
-            from util_openai import UtilOllama
+            from lbds.extracao.clientes_api import UtilOllama
             _ollama_url = getattr(yaml_config.modelo, 'ollama_url', None) or None
             _status = UtilOllama.status(api_url=_ollama_url)
             ollama_api_ok    = _status.get('api', False)
@@ -1141,7 +1140,7 @@ def _executar_acao_avaliar(acao: str, yaml_path: str, usar_base: bool = False,
 
 def _selecionar_yaml() -> Optional[str]:
     """Exibe menu de seleção de YAML na pasta atual."""
-    from util_menu_opcoes import escolher_yaml
+    from lbds.core.menu import escolher_yaml
     
     return escolher_yaml(
         pasta='./',
@@ -1306,5 +1305,6 @@ Exemplos:
 
 
 if __name__ == "__main__":
-    UtilEnv.carregar_env(pastas=['./', '../', '../src/'])
+    _PASTA_SRC = os.path.dirname(os.path.abspath(__file__))
+    UtilEnv.carregar_env(pastas=['./', os.path.dirname(_PASTA_SRC), _PASTA_SRC])  # llms/.env ou src/.env (legado)
     _cli_avaliar()

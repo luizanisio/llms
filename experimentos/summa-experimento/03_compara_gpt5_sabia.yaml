@@ -1,5 +1,5 @@
 # Configuração para comparação de extrações - Experimento Summa 
-# Executar com: python ../../src/comparar_extracoes.py --config 03_compara_gpt5.yaml
+# Executar com: lbds-comparar --config 03_compara_gpt5.yaml
 
 #| =========================================================================
 #| MISCELÂNEA

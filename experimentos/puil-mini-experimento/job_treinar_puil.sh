@@ -1,5 +1,10 @@
 #!/bin/bash
 # =============================================================================
+# PUIL-MINI · treino no cluster (Slurm): testes puil_full e puil_lora
+# Detalhes de cada teste no cabeçalho do respectivo 04_treinar_puil_*.yaml.
+# Uso: sbatch job_treinar_puil.sh — caminhos, env conda e e-mail são do cluster
+#      da PUCPR; ajuste-os antes de usar. Para rodar localmente, use treinar.sh.
+# =============================================================================
 # PARÂMETROS DO JOB (linhas #SBATCH são lidas pelo Slurm; demais são comentários)
 # =============================================================================
 
@@ -54,8 +59,8 @@ echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
-python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/treinar_puil_full.yaml --reset
+python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_full.yaml --reset
 
-python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/treinar_puil_lora.yaml --reset
+python /students/luiz.abatitucci/llms/src/treinar_unsloth.py --treinar /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/04_treinar_puil_lora.yaml --reset
 
 echo "=== Job finalizado: $(date) ==="

@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D16: Controle 'B segmentado' — 4 execuções seriais LoRA 16 bits (custo de fronteira)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d16_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d16_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

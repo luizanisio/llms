@@ -33,7 +33,7 @@ from peft import (
 )
 
 from treinar_unsloth_logging import get_logger
-from util_print import print_cores
+from lbds.core.print_utils import print_cores
 
 logger = get_logger(__name__)
 

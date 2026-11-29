@@ -29,7 +29,7 @@ if _DIR_SRC not in sys.path:
     sys.path.insert(0, _DIR_SRC)
 
 try:
-    from util_print import print_cores
+    from lbds.core.print_utils import print_cores
 except ImportError:
     def print_cores(*args, color_auto: bool = True, sep: str = ' ', end: str = '\n', file=None, flush: bool = False):
         msg = sep.join(str(a) for a in args)

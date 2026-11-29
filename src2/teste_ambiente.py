@@ -6,7 +6,7 @@ Exibe dicas de instalação para pacotes ausentes.
 
 Uso:
     python teste_ambiente.py
-    conda run -n treina python src/teste_ambiente.py
+    conda run -n treina python src2/teste_ambiente.py
 """
 
 import sys
@@ -203,10 +203,16 @@ _linha(
 
 _secao("📊  Avaliação / Comparação")
 
+# lb-ds: extração/comparação/avaliação e utilitários importados pelo próprio treino.
+# Vem do PyPI pelo src/requirements.txt (ver experimentos/README.md, Passo 4).
+_linha(
+    "lb-ds",
+    _versao("lb-ds"),
+    dica='pip install lb-ds   # sem extras; ou, para desenvolver: pip install -e ../lb-ds',
+)
 _linha("bert-score",           _versao("bert-score"))
 _linha("rouge-score",          _versao("rouge-score"))
 _linha("python-Levenshtein",   _versao("python-Levenshtein"))
-_linha("fuzzywuzzy",           _versao("fuzzywuzzy"))
 _linha("tiktoken",             _versao("tiktoken"))
 
 # ---------------------------------------------------------------------------

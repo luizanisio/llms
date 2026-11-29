@@ -13,6 +13,9 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
@@ -25,7 +28,7 @@ for PROTOCOL in "${PROTOCOLS[@]}"; do
     CONFIG_FILE="05_extracao_${PROTOCOL}_teste.yaml"
     echo "=== Iniciando extração do protocolo: $PROTOCOL ==="
     
-    python ../../src/util_vllm_batch.py --config "$CONFIG_FILE"
+    python -m lbds extrair --config "$CONFIG_FILE"
 done
 
 
@@ -35,7 +38,7 @@ echo "=== Job finalizado: $(date) ==="
 # Derruba o script
 #   pkill -f manual_export_1_5b_testes.sh
 # Derruba os scripts python
-#   pkill -f util_vllm_batch.py
+#   pkill -f "lbds extrair"
 # Derruba os processos do vLLM atrelados a eles
 #   pkill -f VLLM::EngineCore
 #

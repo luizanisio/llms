@@ -1,11 +1,11 @@
 # ==========================================================================
 # Configuração para inferência em lote com vLLM
-# Executar com: python util_vllm_batch.py --config config_batch.yaml
+# Executar com: lbds-extrair --config 02_summa_7b_hpc.yaml
 # ==========================================================================
 
 # pip: pip install -r ../../src/requirements_mini.txt
-# chamada: python ../../src/util_vllm_batch.py --config 02_summa_7b_hpc.yaml
-# visualizar: python ../../src/util_vllm_batch.py --config 02_summa_7b_hpc.yaml --view
+# chamada: lbds-extrair --config 02_summa_7b_hpc.yaml
+# visualizar: lbds-extrair --config 02_summa_7b_hpc.yaml --view
 
 
 #| =========================================================================

@@ -1,7 +1,6 @@
 import sys
 import sys
-sys.path.append('../../../src')
-from util_print import print_cores
+from lbds.core.print_utils import print_cores
 import os
 import json
 import random

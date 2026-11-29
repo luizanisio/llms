@@ -1,6 +1,6 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d10_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d10_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

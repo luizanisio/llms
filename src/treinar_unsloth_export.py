@@ -38,7 +38,7 @@ from datetime import datetime
 import torch
 
 from treinar_unsloth_logging import get_logger, log_separador
-from util_print import exibir_menu_opcoes, print_cores
+from lbds.core.print_utils import exibir_menu_opcoes, print_cores
 from treinar_unsloth_util import (
     YamlTreinamento, FORMATO_SAIDA_JSON, nome_pasta_treinamento
 )
@@ -47,7 +47,7 @@ from treinar_unsloth_actions import (
     _verificar_modelo_treinado,
     _perguntar_confirmacao,
 )
-from util import UtilEnv
+from lbds.core.util import UtilEnv
 logger = get_logger(__name__)
 
 
@@ -123,7 +123,7 @@ def _registro_ja_exportado(subset_dir: str, registro_id: str, min_bytes: int = 1
         if formato_json:
             with open(txt_path, 'r', encoding='utf-8') as f:
                 conteudo = f.read()
-            from util import UtilTextos
+            from lbds.core.util import UtilTextos
             json_obj = UtilTextos.mensagem_to_json(conteudo, padrao=None)
             if json_obj is None:
                 return False
@@ -301,7 +301,7 @@ def gerar_estatisticas_predicoes(pasta: str) -> bool:
 
     # --- Gráficos (boxplots) ---
     try:
-        from util_graficos import UtilGraficos
+        from lbds.core.graficos import UtilGraficos
 
         inputs  = [r['input_tokens'] for r in registros]
         outputs = [r['output_tokens'] for r in registros]
@@ -379,7 +379,7 @@ def _exibir_resumo_json_validos(predict_dir: str, formato_json: bool, subsets: l
     if not formato_json:
         return
 
-    from util import UtilTextos
+    from lbds.core.util import UtilTextos
 
     json_validos = 0
     json_invalidos = 0
@@ -588,7 +588,7 @@ def executar_predict(yaml_path: str, subsets: list = None, usar_base: bool = Fal
                     # Se formato JSON, tenta parsear a resposta
                     if formato_json and resposta_modelo.strip():
                         try:
-                            from util import UtilTextos
+                            from lbds.core.util import UtilTextos
                             json_obj = UtilTextos.mensagem_to_json(resposta_modelo)
                             resposta_modelo = json.dumps(json_obj, ensure_ascii=False, indent=2)
                         except Exception:
@@ -1097,7 +1097,7 @@ def executar_predict_vllm(yaml_path: str, subsets: list = None, usar_base: bool 
         usar_base: Se True, forca o uso do modelo base sem LoRA
     """
     try:
-        from treinar_vllm_inference import VLLMInferenceEngine, VLLM_AVAILABLE, get_recommended_config
+        from lbds.extracao.vllm_inference import VLLMInferenceEngine, VLLM_AVAILABLE, get_recommended_config
     except ImportError:
         logger.error("❌ Módulo vLLM não encontrado!")
         return
@@ -1296,7 +1296,7 @@ def executar_predict_vllm(yaml_path: str, subsets: list = None, usar_base: bool 
                     resposta_modelo = res["output"]
                     if formato_json and resposta_modelo.strip():
                         try:
-                            from util import UtilTextos
+                            from lbds.core.util import UtilTextos
                             json_obj = UtilTextos.mensagem_to_json(resposta_modelo)
                             resposta_modelo = json.dumps(json_obj, ensure_ascii=False, indent=2)
                         except Exception:
@@ -1364,7 +1364,7 @@ def executar_modelo_vllm(yaml_path: str, n_exemplos: int = 1, usar_base: bool = 
         usar_base: Se True, usa o modelo base (ignora LoRA treinado)
     """
     try:
-        from treinar_vllm_inference import VLLMInferenceEngine, VLLM_AVAILABLE, get_recommended_config
+        from lbds.extracao.vllm_inference import VLLMInferenceEngine, VLLM_AVAILABLE, get_recommended_config
     except ImportError:
         logger.error("❌ Módulo treinar_vllm_inference não encontrado!")
         return
@@ -1810,7 +1810,7 @@ def executar_predict_ollama(yaml_path: str, subsets: list = None) -> None:
         subsets: Lista de subsets para processar ('treino', 'validacao', 'teste').
                  Se None, processa todos.
     """
-    from util_openai import UtilOllama
+    from lbds.extracao.clientes_api import UtilOllama
 
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -2025,7 +2025,7 @@ def executar_modelo_ollama(yaml_path: str, n_exemplos: int = 1) -> None:
         yaml_path: Caminho para o arquivo YAML de configuração
         n_exemplos: Número de exemplos para testar
     """
-    from util_openai import UtilOllama
+    from lbds.extracao.clientes_api import UtilOllama
 
     logger.info("\n")
     log_separador(caractere="=", largura=80)
@@ -2348,7 +2348,7 @@ def executar_predict_unsloth(yaml_path: str, subsets: list = None, usar_base: bo
                     # Se formato JSON, tenta parsear
                     if formato_json and resposta_modelo.strip():
                         try:
-                            from util import UtilTextos
+                            from lbds.core.util import UtilTextos
                             json_obj = UtilTextos.mensagem_to_json(resposta_modelo)
                             resposta_modelo = json.dumps(json_obj, ensure_ascii=False, indent=2)
                         except Exception:

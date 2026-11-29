@@ -1,7 +1,7 @@
 # Configuração para comparação de extrações - Experimento Summa 
-# Executar com: python ../../src/comparar_extracoes.py --config 03_compara_q235_full.yaml
+# Executar com: lbds-comparar --config 03_compara_q235_full.yaml
 # CIS.IA
-# Executar com: python /students/luiz.abatitucci/llms/src/comparar_extracoes.py --config /students/luiz.abatitucci/llms/experimentos/summa-experimento/03_compara_q235_full.yaml
+# Executar com: lbds-comparar --config /students/luiz.abatitucci/llms/experimentos/summa-experimento/03_compara_q235_full.yaml
 # 
 
 #| =========================================================================

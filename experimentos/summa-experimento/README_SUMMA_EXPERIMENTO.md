@@ -35,7 +35,7 @@ A extração de dados via API OpenRouter para a destilação de conhecimento do 
 
 **Comando:**
 ```bash
-python ../../src/util_vllm_batch.py --config config_batch_235b.yaml
+lbds-extrair --config config_batch_235b.yaml
 ```
 
 ## 2. Aluno: Modelo local com vLLM (CISIA - PUCPR)
@@ -52,7 +52,7 @@ python ../../src/util_vllm_batch.py --config config_batch_235b.yaml
 
 **Comando:**
 ```bash
-python ../../src/util_vllm_batch.py --config arquivo_config_batch.yaml
+lbds-extrair --config arquivo_config_batch.yaml
 ```
 
 ## 3. Referência: GPT-5
@@ -66,7 +66,7 @@ python ../../src/util_vllm_batch.py --config arquivo_config_batch.yaml
 
 **Comando:**
 ```bash
-python ../../src/util_vllm_batch.py --config config_batch_gpt5.yaml
+lbds-extrair --config config_batch_gpt5.yaml
 ```
 
 ## 4. Comparação Sabiá 4
@@ -168,7 +168,7 @@ Após a conclusão do treinamento, os modelos ajustados estão salvos em `treino
 
 ```bash
 # Exemplo para protocolo D1:
-python ../../src/util_vllm_batch.py --config 05_extracao_d1_teste.yaml
+lbds-extrair --config 05_extracao_d1_teste.yaml
 ```
 
 ---
@@ -179,7 +179,7 @@ Comparamos as extrações geradas contra o gabarito do professor (Qwen3-235B-A22
 
 ```bash
 # Exemplo:
-python ../../src/comparar_extracoes.py --config 06_compara_todos.yaml
+lbds-comparar --config 06_compara_todos.yaml
 ```
 
 ---
@@ -259,7 +259,7 @@ grandes e devolve `incerto` para os moderados.
    saida:
      arquivo: "saida/saida_qwen7b(d19)_2026.parquet"
    ```
-2. **Rodar as 11 extrações** sobre os 471 documentos (`util_vllm_batch.py`).
+2. **Rodar as 11 extrações** sobre os 471 documentos (`lbds-extrair`).
    Nenhum retreino: os pesos são os mesmos da análise principal.
 3. **Calibrar a ROPE de 2026** com um `06_compara_d1ab_2026.yaml` — cópia do
    `06_compara_d1ab.yaml` apontando para as saídas `*_2026.parquet`, com

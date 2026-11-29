@@ -9,7 +9,7 @@
 # Produz: dados/divisao_Gold_Qwen7B.csv com as colunas `dificuldade`,
 #   `dificuldade_int` e `alvo`, consumido por todos os 04_treinar_*.yaml.
 #
-# Executar com: python ../../src/comparar_extracoes.py --config 03_compara_gold_full.yaml
+# Executar com: lbds-comparar --config 03_compara_gold_full.yaml
 # Zipar e apagar a pasta: zip -r "analises_comparacao_semclinbr (full).zip" "analises_comparacao_semclinbr (full)"
 #                         rm -rf "analises_comparacao_semclinbr (full)"
 # ==========================================================================

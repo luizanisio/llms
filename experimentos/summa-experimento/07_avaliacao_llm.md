@@ -41,7 +41,7 @@ Assim o modelo e o destino das notas ficam sempre juntos, e notas de juízes dif
 | `sabia4` | `mt:sabia-4` | `avaliacao_llm/sabia4/` | coluna `avaliacao` das cópias em `avaliacao_llm/sabia4/saida/` | sim |
 
 **A coluna se chama `avaliacao` em todos os perfis.** O juiz é identificado pela pasta, não pelo nome da coluna.
-Por isso `comparar_extracoes.py` e `realizar_avaliacoes.py` leem as notas de qualquer juiz da mesma forma.
+Por isso `lbds-comparar` e `lbds-avaliar` leem as notas de qualquer juiz da mesma forma.
 
 **Como funciona o perfil isolado:**
 
@@ -141,7 +141,7 @@ A ROPE é a margem de equivalência prática da análise bayesiana sobre as nota
 
 **Calibração.** As réplicas (ex.: `d1`, `d1a`, `d1b`) são execuções idênticas do mesmo protocolo,
 um controle negativo: a diferença entre as notas do juiz nelas é ruído, não efeito.
-A calibração usa o `calibrar_rope()` do `src/realizar_avaliacoes.py`, o mesmo usado na avaliação humana:
+A calibração usa o `calibrar_rope()` de `lbds.avaliacao.pipeline` (pacote lb-ds; antigo `src/realizar_avaliacoes.py`), o mesmo usado na avaliação humana:
 para cada par de réplicas, calcula a menor margem em que o par seria `equivalente` ao limiar (0,95), e a ROPE é a maior delas.
 É o mesmo critério da calibração das métricas automáticas, **sem piso**: o valor calibrado é usado como sai.
 A única exceção é a calibração degenerar a zero (réplicas com notas idênticas em todos os itens), caso em que
@@ -170,8 +170,8 @@ por par de réplicas (também em `resumo_rope_calibracao.csv`).
 ## Integração com a comparação
 
 A coluna `avaliacao` guarda o JSON do juiz (`{"nota": 1..4, "problemas": [...]}`), no mesmo formato da avaliação humana
-(`converter_label_studio_para_parquet.py`); o `realizar_avaliacoes.py` lê as duas fontes da mesma forma.
-Para o `comparar_extracoes.py` usar as notas, inclua no YAML de comparação:
+(`converter_label_studio_para_parquet.py`); o `lbds-avaliar` lê as duas fontes da mesma forma.
+Para o `lbds-comparar` usar as notas, inclua no YAML de comparação:
 
 ```yaml
 llm_as_a_judge: true
@@ -199,7 +199,7 @@ Na pasta do juiz (`avaliacao_llm/` para o `gpt5`, `avaliacao_llm/sabia4/` para o
 |---|---|
 | `entrada_juiz_{p}.parquet` | Prompts enviados ao juiz na última execução (`chave`, `texto`) |
 | `saida_juiz_{p}.parquet` | Respostas do juiz. Acumula entre execuções; serve para retomar. |
-| `config_juiz_{p}.yaml` | Configuração passada ao `util_vllm_batch.py` (inclui o modelo juiz usado) |
+| `config_juiz_{p}.yaml` | Configuração passada ao `lbds-extrair` (inclui o modelo juiz usado) |
 | `saida_juiz_{p}.parquet.bkp_refazer` | Cópia da saída do juiz feita pelo `--refazer` antes de apagá-la |
 | `saida_juiz_{p}_*.log/.csv/.json/.png/.md` | Logs, tempos, tokens e resumo da execução |
 

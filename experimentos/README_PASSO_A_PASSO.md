@@ -56,9 +56,9 @@ Extrai o corpus **inteiro** com o modelo base zero-shot (protocolo A) e, no Summ
 estratificar a dificuldade.
 
 ```bash
-python ../../src/util_vllm_batch.py --config 02_summa_235b.yaml   # professor (OpenRouter, ZDR)
-python ../../src/util_vllm_batch.py --config 02_summa_7b_hpc.yaml # modelo base local (vLLM)
-python ../../src/util_vllm_batch.py --config 02_summa_gpt5.yaml   # GPT-5 (Azure)
+lbds-extrair --config 02_summa_235b.yaml   # professor (OpenRouter, ZDR)
+lbds-extrair --config 02_summa_7b_hpc.yaml # modelo base local (vLLM)
+lbds-extrair --config 02_summa_gpt5.yaml   # GPT-5 (Azure)
 ```
 
 As chaves de API são lidas de variáveis de ambiente (lista no README do experimento). A extração é
@@ -72,7 +72,7 @@ Compara o modelo base contra a referência e **gera o arquivo de divisão**: `al
 (treino/validação/teste) e `dificuldade` / `dificuldade_int` (1–10) de cada documento.
 
 ```bash
-python ../../src/comparar_extracoes.py --config 03_compara_q235_full.yaml
+lbds-comparar --config 03_compara_q235_full.yaml
 ```
 
 Se já existe uma divisão a preservar (splits oficiais, ou uma divisão anterior), informe-a em
@@ -141,7 +141,7 @@ gráficos.
 ## 05 — Extração no conjunto de teste
 
 ```bash
-python ../../src/util_vllm_batch.py --config 05_extracao_d1_teste.yaml
+lbds-extrair --config 05_extracao_d1_teste.yaml
 # ou todos em lote no cluster:
 sbatch job_export_7b_testes.sh
 ```
@@ -165,7 +165,7 @@ ROPE com as réplicas; depois compara-se tudo.
 **1ª rodada.** Rode a comparação das réplicas com qualquer ROPE provisória > 0:
 
 ```bash
-python ../../src/comparar_extracoes.py --config 06_compara_d1ab.yaml
+lbds-comparar --config 06_compara_d1ab.yaml
 ```
 
 Saída: `compara/analises_comparacao_<exp>_d1ab/estatisticas/00_rope_sugerido.md`, com o par mais
@@ -192,7 +192,7 @@ bayesiano.
 **2ª rodada — verificação de sanidade.** Refaça só a camada estatística:
 
 ```bash
-python ../../src/comparar_extracoes.py --config 06_compara_d1ab.yaml --estatisticas
+lbds-comparar --config 06_compara_d1ab.yaml --estatisticas
 ```
 
 A calibração só está confirmada quando, em `bayesiana/analise_bayesiana.md`, **100% dos pares**
@@ -219,7 +219,7 @@ campo × métrica do YAML.
 Copie o mesmo `rope` / `rope_por_campo` para `06_compara_todos.yaml` e rode:
 
 ```bash
-python ../../src/comparar_extracoes.py --config 06_compara_todos.yaml
+lbds-comparar --config 06_compara_todos.yaml
 # ou, no cluster:
 sbatch job_compara_testes.sh
 ```
@@ -268,7 +268,7 @@ cd avaliacao_llm_humana/
 
 # Juízes LLM candidatos: monta a entrada (210 linhas) e roda cada juiz em 3 rodadas
 python 01_gerar_entrada_juiz_llm.py
-python ../../../src/util_vllm_batch.py --config 02_extracao_70.yaml   # ajustar modelo e saida_<juiz>_0N
+lbds-extrair --config 02_extracao_70.yaml   # ajustar modelo e saida_<juiz>_0N
 
 # Avaliadores humanos (Label Studio): gera um JSON de tarefas por avaliador
 python gerar_tarefas_label_studio.py
@@ -278,7 +278,7 @@ python converter_label_studio_para_parquet.py --saida ../avaliacao_llm_humana <e
 cd ../avaliacao_llm_humana/
 
 # Concordância juiz × humano (κw, equivalência bayesiana das notas e da decisão)
-python ../../../src/realizar_avaliacoes.py \
+lbds-avaliar \
     --grupos saida_gpt:llm saida_sabia5:llm saida_humana:humano --bayes
 ```
 

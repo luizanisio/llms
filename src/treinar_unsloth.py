@@ -96,7 +96,6 @@ from treinar_model_loader import (
 
 import pandas as pd
 
-import util  # garante que a pasta src está no sys.path
 
 # Sistema de logging centralizado
 from treinar_unsloth_logging import get_logger, configurar_logging, log_separador, log_bloco
@@ -164,8 +163,8 @@ from treinar_model_loader import ModelLoader, QuantizationConfig
 from treinar_unsloth_util import YamlTreinamento, calcular_rouge_l
 from treinar_unsloth_report import GeradorRelatorio
 from treinar_chat_templates import TreinarChatTemplate, get_data_collator_for_completion_only
-from util import UtilEnv, Util
-from util_print import print_cores, exibir_menu_opcoes
+from lbds.core.util import UtilEnv, Util
+from lbds.core.print_utils import print_cores, exibir_menu_opcoes
 
 
 # ---------------------------------------------------------------------------
@@ -375,7 +374,7 @@ class MetricsLoggerCallback(TrainerCallback):
     
     def on_train_begin(self, args, state, control, **kwargs):
         """Marca início do treinamento e calcula batch efetivo para contagem de instâncias."""
-        from util_sysinfo import MemoryLogger
+        from lbds.core.sysinfo import MemoryLogger
         MemoryLogger.set_nome_etapa(f"Treino Etapa {self._etapa_index} ('{self._etapa_alias}') - Iniciando", registrar_log=True)
         self._train_start_time = time.time()
         # Batch efetivo = per_device * grad_accum * n_gpus (para cálculo de instâncias)
@@ -403,7 +402,7 @@ class MetricsLoggerCallback(TrainerCallback):
     
     def on_epoch_begin(self, args, state, control, **kwargs):
         """Atualiza a etapa no log contínuo de recursos."""
-        from util_sysinfo import MemoryLogger
+        from lbds.core.sysinfo import MemoryLogger
         epoch_idx = int(state.epoch) if state.epoch else 0
         MemoryLogger.set_nome_etapa(f"Treino Etapa {self._etapa_index} ('{self._etapa_alias}') - Época {epoch_idx+1}", registrar_log=True)
 
@@ -453,7 +452,7 @@ class MetricsLoggerCallback(TrainerCallback):
                         f"   2) Se usar 'train_on_responses_only: true' + 'liger_kernel: true', pode haver\n"
                         f"      instabilidade numérica (fused CE com muitos labels mascarados). Tente desativar um deles.</vermelho>\n"
                     )
-                    from util_print import print_cores
+                    from lbds.core.print_utils import print_cores
                     print_cores(msg_console, color_auto=False)
                     
                     if self._historico:
@@ -1153,7 +1152,7 @@ class LLMsTrainer:
         os.makedirs(self._yaml_config.modelo.saida, exist_ok=True)
         
         # Inicializa log contínuo de recursos do sistema
-        from util_sysinfo import MemoryLogger
+        from lbds.core.sysinfo import MemoryLogger
         arq_log_memoria = os.path.join(self._yaml_config.modelo.saida, "treinamento", "uso_hardware.csv")
         MemoryLogger.set_log_file(arq_log_memoria, tempo_atualizacao=30)
         MemoryLogger.set_nome_etapa("Inicialização e Configuração")
@@ -1211,7 +1210,7 @@ class LLMsTrainer:
             logger.info(f"🔍 Filtro de divisão aplicado para etapa inicial '{primeira_etapa.alias}': {primeira_etapa.dataset_filtro}")
         
         # Carrega datasets a partir do curriculum (pastas/dataframes + divisão)
-        from util_sysinfo import MemoryLogger
+        from lbds.core.sysinfo import MemoryLogger
         MemoryLogger.set_nome_etapa("Carregando e Tokenizando Dataset")
         self.train_ds = self._load_from_pastas(alvo="treino")
         self.eval_ds = self._load_from_pastas(alvo="validacao")
@@ -1964,7 +1963,17 @@ class LLMsTrainer:
         else:
             sft_kwargs["max_seq_length"] = treino_cfg.max_seq_length
 
+        # loss_type do YAML (vazio = padrão do TRL instalado). Só repassa se o SFTConfig conhece o campo.
+        _campos_sft = {f.name for f in dataclasses.fields(SFTConfig)}
+        if treino_cfg.loss_type:
+            if "loss_type" in _campos_sft:
+                sft_kwargs["loss_type"] = treino_cfg.loss_type
+            else:
+                print_cores(f'<amarelo>⚠️  loss_type="{treino_cfg.loss_type}" ignorado: TRL {trl.__version__} não tem esse parâmetro</amarelo>', color_auto=False)
+
         args = SFTConfig(**sft_kwargs)
+        self._loss_type_efetivo = getattr(args, "loss_type", None) or "padrão do TRL"
+        print_cores(f'<cinza> - loss_type: {self._loss_type_efetivo} (TRL {trl.__version__})</cinza>', color_auto=False)
 
         # Monta eval_dataset para o SFTTrainer.
         # Se houver eval_global, passa como dict {"current": eval_ds, "global": eval_ds_global}
@@ -2806,7 +2815,7 @@ class LLMsTrainer:
 
             if is_curriculum:
                 logger.info(f"<azul>🔄 Etapa {step_index+1}/{total_etapas}: '{etapa_atual.alias}'</azul>")
-            from util_sysinfo import MemoryLogger
+            from lbds.core.sysinfo import MemoryLogger
             MemoryLogger.set_nome_etapa(f"Preparando Etapa {step_index} ({etapa_atual.tipo})")
             self._aplicar_etapa_curriculum(step_index, etapa_atual)
             if is_curriculum:
@@ -3207,7 +3216,7 @@ class LLMsTrainer:
             construir_dataset_fundido, montar_grupos_gating, tabela_grupos_gating,
             hash_fusao, salvar_fusao_spans, verificar_hash_resume, corte_da_etapa,
         )
-        from util_sysinfo import MemoryLogger
+        from lbds.core.sysinfo import MemoryLogger
 
         fusao = self._fusao_cfg
         treino_cfg = self._yaml_config.treinamento
@@ -3475,7 +3484,7 @@ class LLMsTrainer:
         
         if _salvar_como_full:
             # Merge reversível: incorpora LoRA nos pesos base para salvar modelo completo
-            from util_sysinfo import MemoryLogger
+            from lbds.core.sysinfo import MemoryLogger
             MemoryLogger.set_nome_etapa("Merge LoRA→base")
             logger.info("💾 MERGE+SAVE: Incorporando LoRA nos pesos base para salvar modelo full auto-contido...")
             self.model.merge_adapter()
@@ -3494,7 +3503,7 @@ class LLMsTrainer:
             print_cores(f"<verde>✅ 💾 MERGE+SAVE: Modelo full salvo (merge LoRA→base, auto-contido): {out_dir}</verde>", color_auto=False)
         else:
             # Salva o modelo como está (LoRA: adapters; Full sem LoRA: modelo completo)
-            from util_sysinfo import MemoryLogger
+            from lbds.core.sysinfo import MemoryLogger
             MemoryLogger.set_nome_etapa("Salvamento do Modelo Final")
             self.model.save_pretrained(out_dir)
             self.tokenizer.save_pretrained(out_dir)
@@ -3656,6 +3665,7 @@ class LLMsTrainer:
             linhas.append(f"| warmup_steps | {treino_cfg.warmup_steps} |")
             linhas.append(f"| lr_scheduler | {treino_cfg.lr_scheduler_type} |")
             linhas.append(f"| optim | {treino_cfg.optim} |")
+            linhas.append(f"| loss_type | {getattr(self, '_loss_type_efetivo', None) or treino_cfg.loss_type or 'padrão do TRL'} |")
             linhas.append(f"| seed | {treino_cfg.seed} |")
             linhas.append(f"| flash_attention_2 | {treino_cfg.flash_attention_2} |")
             linhas.append(f"| liger_kernel | {treino_cfg.liger_kernel} |")
@@ -4106,7 +4116,7 @@ class LLMsDataset:
         """Carrega dataset de arquivo parquet, csv, json, jsonl ou txt."""
         ext = os.path.splitext(self.path)[1].lower()
         if ext in {".parquet", ".csv"}:
-            from util_pandas import ler_dataset
+            from lbds.core.pandas_utils import ler_dataset
             df = ler_dataset(self.path)
             if self.prompt_col and self.prompt_col not in df.columns:
                 raise KeyError(f"Coluna '{self.prompt_col}' não encontrada em {self.path}")
@@ -4413,7 +4423,7 @@ def _create_default_cfg(path: str) -> None:
 
 def _selecionar_yaml_treino():
     """Exibe menu de seleção de YAML na pasta atual com opções de treinamento."""
-    from util_menu_opcoes import escolher_yaml
+    from lbds.core.menu import escolher_yaml
     
     return escolher_yaml(
         pasta='./',
@@ -4636,7 +4646,8 @@ Exemplos:
 
 
 if __name__ == "__main__":
-    # Carrega .env do diretório src (funciona de qualquer pasta)
-    UtilEnv.carregar_env(pastas=['./', '../', '../src/'])
+    # Carrega o .env da raiz do projeto (llms/.env) ou, como legado, de src/ — funciona de qualquer pasta
+    _PASTA_SRC = os.path.dirname(os.path.abspath(__file__))
+    UtilEnv.carregar_env(pastas=['./', os.path.dirname(_PASTA_SRC), _PASTA_SRC])
     _cli()
 

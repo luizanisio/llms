@@ -329,6 +329,7 @@ class GeradorRelatorio:
         conteudo.append(f"| Weight decay | {cfg.treinamento.weight_decay} |")
         conteudo.append(f"| Otimizador | {cfg.treinamento.optim} |")
         conteudo.append(f"| LR scheduler | {cfg.treinamento.lr_scheduler_type} |")
+        conteudo.append(f"| Loss type | {cfg.treinamento.loss_type or 'padrão do TRL'} |")
         conteudo.append(f"| Quantização (nbits) | {cfg.treinamento.nbits} |")
         conteudo.append(f"| Seed | {cfg.treinamento.seed} |")
         

@@ -51,6 +51,12 @@ Os ambientes usados nos experimentos estão congelados em `freeze_*.txt` (saída
 Todos usam `bitsandbytes==0.49.2` e runtime CUDA 12.8. A GPU de cada treino está registrada no
 `RESUMO_TREINO.md` da pasta do treino.
 
+O `src/requirements.txt` segue o stack da H100/H200 (`trl==1.7.0`). A partir do TRL 1.7, o
+`loss_type` padrão do `SFTTrainer` passou de `nll` para `chunked_nll` (mesma matemática, outro
+perfil de memória; ver [Solução de Problemas](#-solução-de-problemas-comuns)). Em 29/11/2026, o
+Full FT do `puil-mini-experimento` foi reproduzido na RTX 3060 com esse stack (Python 3.13.18,
+`loss_type: nll`): o `eval_loss` foi idêntico ao do treino de 04/07/2026 com TRL 1.0.0.
+
 ### Passo 0: Preparar o CUDA Toolkit (se `nvcc` não for encontrado)
 
 Verifique com `which nvcc`.
@@ -82,6 +88,7 @@ conda remove -n luizbat01 --all   # se precisar remover o antigo
 conda create -n luizbat01 python=3.12.11 -y
 conda activate luizbat01
 ```
+Python 3.13 também funciona com as versões abaixo (validado na RTX 3060).
 
 ### Passo 2: Instalar o PyTorch (CUDA 12.8)
 Instale a partir do index do PyTorch:
@@ -94,13 +101,22 @@ pip install "torch==2.10.0" torchvision "setuptools==80.10.2" "fsspec<=2026.4.0"
 pip install vllm==0.18.1 triton==3.6.0
 ```
 
-### Passo 4: Instalar os pacotes adicionais
+### Passo 4: Instalar os pacotes adicionais (inclui o `lb-ds`)
 Em caso de erro de espaço no dispositivo, mude o diretório temporário:
 ```bash
 TMPDIR=/var/tmp pip install -r ../src/requirements.txt
 # ou, sem versões fixas:
 TMPDIR=/var/tmp pip install -r ../src/requirements_sem_versao.txt
+
+# opcional, para desenvolver o pacote lb-ds junto com o projeto (repositório irmão, modo editável):
+pip install -e ../../lb-ds
 ```
+> **Pacote `lb-ds`:** a extração (`lbds-extrair`), a comparação (`lbds-comparar`) e a avaliação
+> (`lbds-avaliar`) vêm do pacote [`lb-ds`](https://pypi.org/project/lb-ds/), e o treino também
+> importa utilitários dele. Ele vem do PyPI pelos requirements, **sem extras**, para não alterar
+> o torch/vLLM deste ambiente. O editável, se usado, deve ser instalado **depois** dos
+> requirements; se a versão dele diferir da fixada, um novo `pip install -r` a troca pela do PyPI.
+> O `.env` fica na raiz do projeto (`llms/.env`, modelo em `llms/.env_template`).
 > **Alinhamento do pip:** se houver conflitos com numpy ou cuda-python, ajuste com
 > `pip install "numpy<2.4.0" "cuda-python<13" "cuda-bindings<13" "cuda-pathfinder>=1.4.2"`.
 
@@ -165,6 +181,11 @@ FusedLinearCrossEntropy). Economiza VRAM significativamente.
 - **vLLM ou FlashInfer sem achar `curand.h` no CUDA 12.8:**
   as versões instaladas via pip perdem o sufixo `-cu12`. Repasse o diretório para o compilador:
   `export CPATH="$(python -c 'import sys, glob; print(":".join(glob.glob(f"{sys.prefix}/lib/python*/site-packages/nvidia/*/include")))'):$CPATH"`
+- **`CUDA out of memory` em `_chunked_cross_entropy_loss` (TRL ≥ 1.7):** o `chunked_nll`, padrão
+  do TRL 1.7, cria cópias fp32 da `lm_head`. Em contextos longos ele economiza VRAM; com
+  contexto curto e GPU pequena (ex.: PUIL Full FT na RTX 3060), gasta mais que o `nll`. Use
+  `loss_type: nll` na seção `treinamento` do YAML. Vazio mantém o padrão do TRL instalado, e o
+  valor efetivo fica no `RESUMO_TREINO.md`.
 - **Loss `NaN`/`Inf` em Full FT:** a LR de Full FT precisa ser bem menor que a de LoRA (os
   experimentos usam `5e-06` em etapas `full` e `2e-05` em `lora`); `max_grad_norm: 0.3` ajuda em
   sequências longas.
@@ -189,7 +210,7 @@ Para sair sem interromper (detach): `Ctrl+B`, solte, e depois `D`.
 
 ### `nohup` (alternativa)
 ```bash
-nohup python ../../src/util_vllm_batch.py --config 05_extracao_b_teste.yaml &
+nohup lbds-extrair --config 05_extracao_b_teste.yaml &
 
 tail -n 50 nohup.out     # últimas 50 linhas
 tail -f nohup.out        # acompanhar em tempo real

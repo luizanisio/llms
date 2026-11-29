@@ -45,7 +45,7 @@ class GraficoTokens:
             return False
             
         try:
-            from util_graficos import UtilGraficos
+            from lbds.core.graficos import UtilGraficos
             
             UtilGraficos.gerar_boxplot(
                 dados=dados,
@@ -561,7 +561,7 @@ class GraficoTreinamento:
             return False
             
         try:
-            from util_graficos import UtilGraficos
+            from lbds.core.graficos import UtilGraficos
             import math
             
             def _is_valid(v):
@@ -727,7 +727,7 @@ class GraficoTreinamento:
             return False
             
         try:
-            from util_graficos import UtilGraficos
+            from lbds.core.graficos import UtilGraficos
             import math
             
             def _is_valid(v):
@@ -966,7 +966,7 @@ class GraficoMonitor:
             return False
             
         try:
-            from util_graficos import UtilGraficos
+            from lbds.core.graficos import UtilGraficos
             
             # Prepara séries
             series = {
@@ -1122,7 +1122,7 @@ class GraficoHardware:
             return False
             
         try:
-            from util_graficos import UtilGraficos
+            from lbds.core.graficos import UtilGraficos
             
             # Prepara dados gerais
             steps = [m.get("step", i) for i, m in enumerate(metricas)]

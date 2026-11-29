@@ -1,5 +1,18 @@
-# Configuração para comparação de extrações - Experimento Puil
-# Executar com: python ../../src/comparar_extracoes.py --config 06_comparar_treinos.yaml
+# ==========================================================================
+# PUIL-MINI · COMPARAÇÃO — os 4 testes de treino contra o gabarito
+# ==========================================================================
+# Entradas : saidas/saida_puil_{full,lora,lora_full,lora_etapas}.parquet (etapa 05)
+#            gabarito: dados/saida_puil.csv (coluna completion)
+# Métricas : ROUGE-L, ROUGE-2, BERTScore e SBERT (modelo jurídico STJIris) no campo "resposta"
+#            (o texto livre é encapsulado em {"resposta": ...} por saida_json: false)
+# Recortes : panorama_geral (todos) · impacto_curriculum (lora × lora_full × lora_etapas)
+#            · baselines_vs_lora (full × lora) — estatística bayesiana e frequentista
+# Saída    : compara/analises_comparacao_puil/ (planilhas, gráficos, relatório estatístico),
+#            incluindo as curvas de loss de cada treino (pasta_treinamento)
+# Atenção  : as 100 perguntas incluem as de treino — o resultado valida o pipeline, não mede
+#            generalização.
+# Executar : lbds-comparar --config 06_comparar_treinos.yaml
+# ==========================================================================
 
 #| =========================================================================
 #| MISCELÂNEA
@@ -16,8 +29,8 @@ misc:
     - /mnt/d/wsl_ollama/hf-models
   pastas_modelos_treinados:
     # procura os modelos indicados para comparação que podem estar em qualquer uma das pastas ou um modelo em cada uma 
-    - /students/luiz.abatitucci/experimentos/puil-mini-experimento/treinos_local    
-    - /students/luiz.abatitucci/experimentos/puil-mini-experimento/treinos
+    - /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/treinos_local    
+    - /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento/treinos
     - /mnt/d/wsl_dev/llms/experimentos/puil-mini-experimento/treinos_local    
     - /mnt/d/wsl_dev/llms/experimentos/puil-mini-experimento/treinos
 

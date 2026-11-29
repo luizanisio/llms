@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D24: CL granular fundido — LoRA 4 bits com gating 10% (variante fundida do D12)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d24_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d24_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

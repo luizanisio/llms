@@ -12,6 +12,13 @@ Esse projeto é muito simples e tem como objetivo principal **testar o ambiente 
 > ⚠️ **Antes de começar:** Certifique-se de ter configurado o ambiente Python e as bibliotecas (PyTorch, vLLM, Flash-Attention, etc.).  
 👉 **Leia as instruções completas no arquivo central: [experimentos/README.md](../README.md)**
 
+**Modelo base.** Os YAMLs procuram o `Qwen2.5-1.5B-Instruct` em cada pasta de `misc.pastas_modelos`,
+na ordem, e usam a primeira que contém o modelo. A última opção é `llms/_models/`. Para baixá-lo
+ali (a partir da raiz `llms/`):
+```bash
+python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models
+```
+
 ### 2. Preparação do Dataset
 Diferente de experimentos maiores, os dados do PUIL já vêm pré-processados e encontram-se prontos na pasta `dados/` (ex: `entrada_puil.csv` e `prompt_puil.txt`). Não há necessidade de executar nenhum script complexo de pré-processamento para iniciar os testes.
 
@@ -20,34 +27,51 @@ Embora os arquivos atuais foquem na extração após o treinamento, uma extraç�
 *Nota: Como o objetivo deste mini-experimento é validar a pipeline de execução dos códigos, a etapa de baseline pode ser pulada sem prejuízos técnicos se o seu foco for apenas checar o fluxo de fine-tuning.*
 
 ### 4. Treinamento
-Você pode rodar o ajuste do modelo tanto usando adaptação LoRA quanto Full Fine-tuning. Os scripts estão preparados para rodar localmente, o que é ótimo para testar a infraestrutura de treino de forma ágil.
-Exemplos de configurações disponíveis:
-- `04_treinar_puil_lora.yaml`
-- `04_treinar_puil_full.yaml`
-- `04_treinar_puil_lora_etapas.yaml` (demonstração de currículo por fusão em etapas)
+São quatro testes, cada um exercitando uma parte da máquina de estados do treino. O nome
+`puil_<teste>` se repete nas três etapas: na pasta de saída do 04, no `.parquet` do 05 e no rótulo
+do 06. O cabeçalho de cada `04_treinar_puil_<teste>.yaml` traz as etapas efetivas e os valores de
+referência.
 
-Para rodar (exemplo em shell):
+| Teste (`04_treinar_puil_…`) | Análogo ao protocolo | O que valida | eval_loss (best) de referência |
+| :-- | :-- | :-- | :-- |
+| `full` | **c** (Full FT direto) | Full FT 16b, fallback SDPA, salvamento do modelo completo | 3.131608 |
+| `lora` | **b** (QLoRA direto, r=8) | LoRA 4b (NF4), atenção eager, salvamento do adaptador | 2.500638 |
+| `lora_full` | **d5** (Full → LoRA, 3 etapas) | Recarga com troca de quantização 4↔16 bits, continuação do adaptador, troca de divisão, merge LoRA→base | 3.452273 |
+| `lora_etapas` | **d21** (fundido, em 4 bits) | Modo fusão: 7 etapas num único `trainer.train()`, filtro por faixa de ID, melhor checkpoint global | 3.383937 |
+
+Referência: RTX 3060 12 GB, `src/requirements.txt` (TRL 1.7.0), 29/11/2026. Os testes só
+verificam o mecanismo. As etapas usam faixas de ID ou 50% dos dados, não níveis de dificuldade,
+então os números não dizem nada sobre o efeito do currículo.
+
+Para rodar (dentro desta pasta):
 ```bash
-bash job_treinar_puil.sh
-# O script internamente chamará comandos como:
-# python ../../src/treinar_unsloth.py --config 04_treinar_puil_lora.yaml
+python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_full.yaml          # inicia ou continua
+python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_full.yaml --reset  # apaga o treino anterior e treina do zero
 ```
+O `treinar.sh` roda os três treinos principais em sequência. O `job_treinar_puil.sh` é a versão
+para Slurm (`sbatch`) e usa os caminhos do cluster da PUCPR; ajuste-os antes de usar.
+
+> **VRAM:** o Full FT do 1.5B ocupa os 12 GB da RTX 3060 (~7,2 GB alocados ao fim). Os YAMLs
+> usam `loss_type: nll`, porque o `chunked_nll` (padrão do TRL ≥ 1.7) estoura a memória nessa GPU.
 
 ### 5. Extração de Dados com Modelos Treinados
 Após o treino, use o motor de inferência (vLLM em batch) para extrair as respostas utilizando os novos pesos treinados. O processamento em lote é invocado através das configurações da etapa 05.
 ```bash
-python ../../src/util_vllm_batch.py --config 05_extracao_treino_puil_lora.yaml
-python ../../src/util_vllm_batch.py --config 05_extracao_treino_puil_full.yaml
-python ../../src/util_vllm_batch.py --config 05_extracao_treino_puil_lora_etapas.yaml
+lbds-extrair --config 05_extracao_treino_puil_full.yaml
+lbds-extrair --config 05_extracao_treino_puil_lora.yaml
+lbds-extrair --config 05_extracao_treino_puil_lora_full.yaml
+lbds-extrair --config 05_extracao_treino_puil_lora_etapas.yaml
 ```
 Os arquivos gerados (`.parquet`) contendo as predições do modelo serão salvos na pasta `saidas/`.
+A extração retoma de onde parou e pula os itens já extraídos. Depois de retreinar, apague ou
+renomeie o `.parquet` correspondente para extrair de novo.
 
 *Dica rápida:* Não é necessário colocar caminhos absolutos nas configurações. O experimento pode aproveitar a chave `misc.pastas_modelos_treinados` nos arquivos `.yaml` para buscar dinamicamente as saídas na sua rede local ou máquina!
 
 ### 6. Geração das Comparações dos Resultados
-Por último, para validar se a lógica de pontuação está operando bem, use o arquivo `06_comparar_treinos.yaml` para comparar os resultados gerados nos arquivos `.parquet` com o gabarito oficial (a coluna *target* do dataset original).
+Por último, para validar se a lógica de pontuação está operando bem, use o arquivo `06_comparar_treinos.yaml` para comparar os resultados gerados nos arquivos `.parquet` com o gabarito (coluna `completion` de `dados/saida_puil.csv`). As 100 perguntas incluem as de treino: o resultado valida o pipeline, não mede generalização.
 ```bash
-python ../../src/comparar_extracoes.py --config 06_comparar_treinos.yaml
+lbds-comparar --config 06_comparar_treinos.yaml
 ```
 
 ---

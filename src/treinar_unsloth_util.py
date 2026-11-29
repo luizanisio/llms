@@ -22,7 +22,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import re
 
-import util  # garante que a pasta src está no sys.path
 
 try:
     import yaml
@@ -39,8 +38,8 @@ except ImportError:
     sys.exit(1)
 
 # Importa utilitários do projeto
-from util import UtilTextos as Util  # UtilTextos tem mensagem_to_json
-import util
+from lbds.core.util import UtilTextos as Util  # UtilTextos tem mensagem_to_json
+from lbds.core import util
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +199,11 @@ class ConfigTreinamento:
     optim: str = "adamw_8bit"
     lr_scheduler_type: str = "linear"
     max_grad_norm: float = 1.0
+    # loss_type: repassado ao SFTConfig do TRL ("nll", "chunked_nll", "dft"). Vazio = padrão do TRL
+    #   instalado: "nll" até o TRL 1.0 e "chunked_nll" no TRL 1.7 (mesma matemática). O chunked_nll
+    #   economiza VRAM em contextos longos, mas cria cópias fp32 da lm_head (~0,9 GB no Qwen 1.5B);
+    #   com contexto curto ele gasta MAIS que o nll — é o que estoura a RTX 3060 no PUIL Full FT.
+    loss_type: str = ""
     # --- Otimizações de memória GPU (padrão: ativadas) ---
     # flash_attention_2: usa Flash Attention 2 (O(n) VRAM vs O(n²)), crítico para sequências longas.
     #   Requer: pip install flash-attn --no-build-isolation
@@ -279,7 +283,11 @@ class ConfigMisc:
     env_chave_criptografia: str = ""  # Nome da var de ambiente com chave de criptografia
     pasta_base: str = ""  # Caminho base ativo identificado dentre as pastas_base
     pasta_modelos: str = ""  # Caminho base ativo para resolução específica de modelos
-    
+    # Candidatas de pastas_modelos (absolutas, na ordem do YAML). O modelo base é buscado
+    # em cada uma — não só na primeira que existe — para que uma pasta vazia ou de outra
+    # máquina não esconda o modelo presente numa candidata seguinte.
+    pastas_modelos: List[str] = field(default_factory=list)
+
     def __post_init__(self):
         niveis_validos = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
         if self.log_level.upper() not in niveis_validos:
@@ -567,9 +575,14 @@ class YamlTreinamento:
         return util.Util.resolver_caminho(caminho, self._yaml_dir, pasta_base)
 
     def _resolver_caminho_modelo(self, caminho: str) -> str:
-        """Resolve um caminho relativo de modelo usando pasta_modelos."""
-        pasta_modelos = getattr(self, "misc", ConfigMisc()).pasta_modelos if hasattr(self, "misc") else ""
-        return util.Util.resolver_caminho(caminho, self._yaml_dir, pasta_modelos)
+        """Resolve o caminho do modelo base buscando-o em cada pasta de pastas_modelos.
+
+        Usa a mesma regra da extração (lbds ``Util.buscar_caminho_modelo``): caminho exato,
+        pasta do YAML, cada candidata de pastas_modelos e, por fim, pasta_base. Se não achar,
+        devolve o valor original (ex.: ID do Hugging Face ``Qwen/Qwen2.5-1.5B-Instruct``).
+        """
+        misc = getattr(self, "misc", None) or ConfigMisc()
+        return util.Util.buscar_caminho_modelo(caminho, self._yaml_dir, misc.pastas_modelos, misc.pasta_base)
     
     # ---------------------------------------------------------------------------
     # Processamento de seções do YAML
@@ -603,19 +616,18 @@ class YamlTreinamento:
         if isinstance(pastas_modelos, str):
             pastas_modelos = [pastas_modelos] if pastas_modelos else []
             
-        pasta_modelos_ativa = pasta_base_ativa
-        if pastas_modelos:
-            for pm in pastas_modelos:
-                pm_abs = pm if os.path.isabs(pm) else os.path.normpath(os.path.join(pasta_base_ativa or self._yaml_dir, pm))
-                if os.path.isdir(pm_abs):
-                    pasta_modelos_ativa = pm_abs
-                    break
-        
+        pastas_modelos_abs = [
+            pm if os.path.isabs(pm) else os.path.normpath(os.path.join(pasta_base_ativa or self._yaml_dir, pm))
+            for pm in pastas_modelos if pm
+        ]
+        pasta_modelos_ativa = next((pm for pm in pastas_modelos_abs if os.path.isdir(pm)), pasta_base_ativa)
+
         return ConfigMisc(
             log_level=misc_raw.get("log_level", "INFO"),
             env_chave_criptografia=misc_raw.get("env_chave_criptografia", ""),
             pasta_base=pasta_base_ativa,
-            pasta_modelos=pasta_modelos_ativa
+            pasta_modelos=pasta_modelos_ativa,
+            pastas_modelos=pastas_modelos_abs,
         )
     
     def _processar_curriculum(self) -> ConfigCurriculum:
@@ -892,6 +904,7 @@ class YamlTreinamento:
             optim=str(treino_raw.get("optim", "adamw_8bit")),
             lr_scheduler_type=str(treino_raw.get("lr_scheduler_type", "linear")),
             max_grad_norm=float(treino_raw.get("max_grad_norm", 1.0)),
+            loss_type=str(treino_raw.get("loss_type") or "").strip(),
             flash_attention_2=treino_raw.get("flash_attention_2", True) in {True, "true", "True", 1, "1", "sim"},
             full_com_sdpa=treino_raw.get("full_com_sdpa", False) in {True, "true", "True", 1, "1", "sim"},
             liger_kernel=treino_raw.get("liger_kernel", True) in {True, "true", "True", 1, "1", "sim"},

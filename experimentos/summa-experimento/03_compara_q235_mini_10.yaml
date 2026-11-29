@@ -1,4 +1,4 @@
-# python ../../src/comparar_extracoes.py --config 03_compara_q235_mini_10.yaml
+# lbds-comparar --config 03_compara_q235_mini_10.yaml
 
 #| =========================================================================
 #| MISCELÂNEA

@@ -1,10 +1,10 @@
 # ==========================================================================
 # Configuração para inferência em lote com vLLM
-# Executar com: python util_vllm_batch.py --config config_batch.yaml
+# Executar com: lbds-extrair --config 02_summa_235b.yaml
 # ==========================================================================
 
-# chamada: python ../../src/util_vllm_batch.py --config 02_summa_235b.yaml
-# visualizar: python ../../src/util_vllm_batch.py --config 02_summa_235b.yaml --view
+# chamada: lbds-extrair --config 02_summa_235b.yaml
+# visualizar: lbds-extrair --config 02_summa_235b.yaml --view
 
 # =========================================================================
 # MISCELÂNEA

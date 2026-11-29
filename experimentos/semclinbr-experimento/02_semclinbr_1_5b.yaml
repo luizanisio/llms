@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para inferência em lote com vLLM — Protocolo A (zero-shot)
-# Executar com: python ../../src/util_vllm_batch.py --config 02_semclinbr_1_5b.yaml
-# Executar com: python ../../src/util_vllm_batch.py --config 02_semclinbr_1_5b.yaml --view
+# Executar com: lbds-extrair --config 02_semclinbr_1_5b.yaml
+# Executar com: lbds-extrair --config 02_semclinbr_1_5b.yaml --view
 # ==========================================================================
 # Roda o Qwen2.5-1.5B-Instruct SEM ajuste fino sobre o corpus INTEIRO (sem filtro
 # de split). O corpus inteiro é necessário porque o passo 03 usa esta saída para

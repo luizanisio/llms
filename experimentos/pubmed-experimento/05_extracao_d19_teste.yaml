@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D19: CL + PT via descongelamento progressivo (75%→50%→25%→0% congelado)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d19_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d19_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

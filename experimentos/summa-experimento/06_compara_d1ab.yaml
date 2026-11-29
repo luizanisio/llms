@@ -8,8 +8,8 @@
 #   Comparações-chave:
 #     D1 vs D1a vs D1b → variância entre réplicas (consistência)
 # Modelos: D1 (réplica 1), D1a (réplica 2), D1b (réplica 3)
-# Executar com: python ../../src/comparar_extracoes.py --config 06_compara_d1ab.yaml
-# Executar com: python ../../src/comparar_extracoes.py --config 06_compara_d1ab.yaml --estatisticas
+# Executar com: lbds-comparar --config 06_compara_d1ab.yaml
+# Executar com: lbds-comparar --config 06_compara_d1ab.yaml --estatisticas
 # ==========================================================================
 
 # --- Miscelânea ---
@@ -194,7 +194,7 @@ campos_virtuais:
 # As duas camadas usam os mesmos recortes de `protocolos`.
 # Saída: compara/analises_comparacao_summa_d1ab/estatisticas/ e .../bayesiana/
 # Reexecutar só esta etapa (não refaz a comparação pesada):
-#   python ../../src/comparar_extracoes.py --config 06_compara_d1ab.yaml --estatisticas
+#   lbds-comparar --config 06_compara_d1ab.yaml --estatisticas
 # ==========================================================================
 
 estatistica:

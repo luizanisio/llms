@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trilha NER-F1 do experimento SemClinBr — a variável primária do README §6.
 
-O `comparar_extracoes.py` (passos 03 e 06) mede similaridade textual sobre o
+O `lbds-comparar` (passos 03 e 06) mede similaridade textual sobre o
 JSON de saída. É o que ordena o currículo e alimenta gráficos e análise
 bayesiana, mas não é o F1 de reconhecimento de entidades que o corpus exige e
 que os sistemas publicados sobre ele reportam.
@@ -9,8 +9,8 @@ que os sistemas publicados sobre ele reportam.
 Este script roda sobre os MESMOS parquets de saída dos passos 02 e 05 e produz,
 por documento de teste e por protocolo, a linha de métricas de
 `util_semclinbr.avaliar_documento()`. A estatística (Friedman + Wilcoxon com
-Holm + tamanho de efeito) sai de `util_analise_estatistica.AnaliseEstatistica`,
-o mesmo módulo usado pelo `comparar_extracoes.py` — nenhum teste novo.
+Holm + tamanho de efeito) sai de `lbds.comparacao.estatistica.AnaliseEstatistica`,
+o mesmo módulo usado pelo `lbds-comparar` — nenhum teste novo.
 
 Executar com:
     python 07_avaliar_ner.py --config 07_avaliar_ner.yaml
@@ -260,7 +260,7 @@ def tabela_decomposicao(df: pd.DataFrame, ordem: list[str]) -> pd.DataFrame:
 def rodar_estatisticas(df: pd.DataFrame, metricas: list[str], pasta: Path,
                        lang: str) -> None:
     """Friedman + Wilcoxon com Holm + tamanho de efeito, uma análise por métrica."""
-    from util_analise_estatistica import AnaliseEstatistica
+    from lbds.comparacao.estatistica import AnaliseEstatistica
 
     pasta.mkdir(parents=True, exist_ok=True)
     for metrica in metricas:

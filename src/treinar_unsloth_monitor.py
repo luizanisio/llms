@@ -35,8 +35,6 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 from dataclasses import dataclass, field
 
-# Configuração de path
-import util  # garante que a pasta src está no sys.path
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +122,7 @@ class MonitorRecursos:
         except ImportError:
             # Fallback se psutil não disponível
             try:
-                from util import Util
+                from lbds.core.util import Util
                 hardware = Util.dados_hardware(incluir_gpu=False)
                 ram_usada = hardware.get("mem_usada_gb", 0)
                 ram_total = hardware.get("mem_total_gb", 0)

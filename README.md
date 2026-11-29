@@ -12,7 +12,7 @@ Os scripts principais de execução estão organizados na pasta `src/`:
 - **Treinamento (`treinar_unsloth.py`)**: Realiza fine-tuning de modelos usando Unsloth e arquivos YAML de configuração. Suporta Curriculum Learning (múltiplas etapas com metas customizadas de Loss ou Épocas), LoRA e checkpoints automáticos. 👉 **[Ler Documentação Completa](./src/treinar_unsloth.md)**.
 - **Avaliação (`treinar_unsloth_avaliar.py`)**: Gera estatísticas de tokens, valida arquivos divisões e orquestra execuções de validação pontuais e em lote de inferência. 👉 **[Ler Documentação Completa](./src/treinar_unsloth.md)**.
 - **Predição (`treinar_realizar_predicoes.py`)**: Motor unificado de inferência com CLI desacoplado suportando otimizações avançadas em HuggingFace, vLLM, API Local do Unsloth e API do Ollama.
-- **Comparação de Extrações (`comparar_extracoes.py`)**: Ferramenta para comparar e avaliar extrações de diferentes modelos contra um gabarito humano, suportando ROUGE, SBERT e Levenshtein, a fim de gerar divisões de treino baseadas em dificuldade calculada. 👉 **[Ler Documentação Completa](./src/comparar_extracoes.md)**.
+- **Extração, Comparação e Avaliação (pacote [`lb-ds`](https://github.com/luizanisio/lb-ds))**: extração em lote (`lbds-extrair`), comparação de extrações contra um gabarito com ROUGE, BERTScore, SBERT e Levenshtein, estatística frequentista e bayesiana e geração de divisões de treino por dificuldade (`lbds-comparar`), e validação de juízes LLM contra avaliadores humanos (`lbds-avaliar`). O código anterior à separação está na tag `pre-lbds`.
 
 ## 🚀 Guias e Planejamentos (Para Pesquisadores e Desenvolvedores)
 
@@ -22,48 +22,44 @@ Os scripts principais de execução estão organizados na pasta `src/`:
 
 ## ⚙️ Instalação rápida do ambiente
 
-> O PyTorch com CUDA **não está no PyPI padrão** — deve ser instalado manualmente com o índice correto para a sua versão de CUDA. Instalar sem isso resultará na versão CPU do torch.
-> Para detalhes e solução de problemas, consulte [`src/requirements.txt`](./src/requirements.txt).
+> O PyTorch com CUDA **não está no PyPI padrão** — deve ser instalado manualmente com o índice do PyTorch. Instalar sem isso resultará na versão CPU do torch.
+> Guia completo, versões registradas por máquina e solução de problemas: [`experimentos/README.md`](./experimentos/README.md#️-ambiente).
 
-### 1. Identificar a versão do CUDA
+### 1. Verificar o driver CUDA
 
 ```bash
 nvidia-smi        # coluna "CUDA Version" no canto superior direito — versão máxima suportada pelo driver
-nvcc --version    # versão do toolkit instalado (pode ser menor que a do driver)
 ```
 
-Use o **maior índice disponível** no PyTorch que seja ≤ à versão do driver:
-
-| Driver CUDA | Índice PyTorch |
-|---|---|
-| ≥ 12.8 | `cu128` |
-| ≥ 12.4 | `cu124` |
-| ≥ 12.1 | `cu121` |
-| ≥ 11.8 | `cu118` |
+O stack validado (torch 2.10.0 + vLLM 0.18.1) usa o índice `cu128` e exige driver com CUDA ≥ 12.8.
+Índices mais antigos (`cu124`, `cu121`, …) exigem outras versões de torch/vLLM e não foram testados neste projeto.
 
 ### 2. Criar o ambiente conda
 
 ```bash
-conda create -n treina python=3.13.9 -y
+conda create -n treina python=3.12.11 -y   # Python 3.13 também funciona
 conda activate treina
 ```
 
-### 3. Instalar o PyTorch (substituir `cu128` pelo índice correto)
+### 3. Instalar o PyTorch e o vLLM
 
 ```bash
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+pip install "torch==2.10.0" torchvision "setuptools==80.10.2" "fsspec<=2026.4.0" --index-url https://download.pytorch.org/whl/cu128
+pip install vllm==0.18.1 triton==3.6.0
 ```
 
-### 4. Instalar os demais pacotes
+### 4. Instalar os demais pacotes (inclui o `lb-ds`, do PyPI)
 
 ```bash
 TMPDIR=/var/tmp pip install -r src/requirements.txt
+# opcional, para desenvolver o pacote lb-ds junto (repositório irmão, modo editável, DEPOIS dos requirements):
+pip install -e ../lb-ds
 ```
 
 ### 5. Verificar o ambiente
 
 ```bash
-python src/teste_ambiente.py
+python src2/teste_ambiente.py
 ```
 
 O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exibe dicas de instalação para o que estiver faltando.
@@ -71,8 +67,6 @@ O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exib
 ---
 
 ## 🛠️ Instalação Básica e Guias de Referência em Notebooks (Colab)
-
--  Notebook com exemplo para predições: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//Git_LuizAnisio_LLMs_GEMMA_exemplos_2025.ipynb)
 
 -  Notebook com exemplo para treinamento: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb)
 > ⚠️ Importante, por questões de otimização e compatibilidade de pacotes, não estou mais usando unsloth, a documentação será atualizada em breve para refletir as versões atuais do código.<br>
@@ -105,19 +99,17 @@ except ImportError as e:
     print('✅ Instalação do Unsloth e Transformers concluídas _o/')
 ```
 
-## Para importar utilitários nos Colabs:
-Alguns utilitários que estão sendo desenvolvidos podem ser aproveitados nos colabs de estudo de forma simples, mantendo os códigos do repositório em sincronia remota.
+## Extração, comparação e avaliação (pacote `lb-ds`)
+Os utilitários de extração em lote, comparação de extrações e validação de juízes LLM foram
+separados no pacote [`lb-ds`](https://github.com/luizanisio/lb-ds), instalável em qualquer
+ambiente (inclusive no Colab), sem precisar clonar este repositório:
 ```python
-#@title Importando classes do git
-!curl https://raw.githubusercontent.com/luizanisio/llms/refs/heads/main/util/get_git.py -o ./get_git.py
-import get_git
-get_git.sync() # copia a pasta src do git para o content do colab
-get_git.deps() # para verificar e instalar dependências no colab
+!pip install lb-ds            # base leve (APIs remotas, ROUGE/Levenshtein, estatística)
+# !pip install "lb-ds[bert]"  # + BERTScore/SBERT
 ```
-
-Exemplo básico usando a infraestrutura do repositório instanciada:
-```python
-from src.util_prompt import Prompt
-pr = Prompt('4b', usar_unsloth=False) # carrega modelo Gemma local/Colab
-pr.prompt('Qual o próximo número da sequência 1, 1, 2, 3, 5, 8 ...?')
+```bash
+lbds-extrair  config_extracao.yaml     # extração em lote (APIs remotas ou vLLM local)
+lbds-comparar config_comparacao.yaml   # comparação multi-métrica + estatística
+lbds-avaliar  --grupos juiz:llm humanos:humano --bayes   # juiz LLM × humanos
 ```
+Veja o README do pacote para o passo a passo com exemplos.

@@ -280,7 +280,7 @@ Uso do script, perfis e retomada: `summa-experimento/07_avaliacao_llm.md`.
   calibração. B16 foi avaliado depois (09/11) e ainda não está na lista `PROTOCOLOS` do script
   nem no resumo; B16R8 não foi avaliado.
 - **ROPE Likert:** calibrada pelas réplicas D1, D1a e D1b (`ROPE_PROTOCOLOS`) com o
-  `calibrar_rope()` de `src/realizar_avaliacoes.py`: para cada par, a menor margem em que ele sai
+  `calibrar_rope()` de `lbds.avaliacao.pipeline` (pacote lb-ds; antigo `src/realizar_avaliacoes.py`): para cada par, a menor margem em que ele sai
   `equivalente` ao limiar 0,95; a ROPE é a maior delas. Último `--resumo` (15/11/2026):
   **0,0307**, com as três réplicas avaliadas pela mesma implantação (`oa:gpt5-chat:m:l`). O
   relatório repete a comparação com ROPE/2 e 2·ROPE. O valor antigo, 0,1579, vinha da divergência
@@ -310,7 +310,7 @@ mas o resumo avisa que a ROPE inclui essa diferença de configuração.
 
 **Validação do juiz contra humanos** (`avaliacao_llm_humana/`): 70 documentos estratificados ×
 3 fontes (GPT-5, Qwen 235B, Qwen 7B), 3 rodadas por juiz candidato, analisados com
-`realizar_avaliacoes.py` (κw ponderado, equivalência bayesiana das notas e da decisão adequado/
+`lbds-avaliar` (κw ponderado, equivalência bayesiana das notas e da decisão adequado/
 inadequado). A coleta humana via Label Studio está em andamento (um avaliador até agora). Não
 entra no artigo do SAC; será reportada na dissertação.
 

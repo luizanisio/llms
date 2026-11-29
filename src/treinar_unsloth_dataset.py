@@ -168,7 +168,7 @@ class DatasetTreinamento:
         df = self._obter_dataframe(caminho)
         
         if is_entrada and getattr(self.curriculum.entrada, 'dataset_filtro', None):
-            from util_pandas import aplicar_filtro_dataset
+            from lbds.core.pandas_utils import aplicar_filtro_dataset
             df = aplicar_filtro_dataset(df, self.curriculum.entrada.dataset_filtro)
             
         if col_id not in df.columns:
@@ -291,7 +291,7 @@ class DatasetTreinamento:
                 raise ValueError(f"Arquivo de divisão deve ter colunas 'id_arquivo' e 'alvo', nenhuma opção de migração encontrada. Colunas atuais: {df.columns.tolist()}")
             
             if getattr(self.curriculum.divisao, 'dataset_filtro', None):
-                from util_pandas import aplicar_filtro_dataset
+                from lbds.core.pandas_utils import aplicar_filtro_dataset
                 df = aplicar_filtro_dataset(df, self.curriculum.divisao.dataset_filtro)
                 print(f"🔍 Filtro de divisão aplicado: restaram {len(df)} instâncias.")
                 
@@ -423,7 +423,7 @@ class DatasetTreinamento:
                     df.loc[mask, "alvo"] = "validacao"
                 # Aplica filtro da etapa (se configurado) para esta etapa da divisão
                 if etapa.dataset_filtro:
-                    from util_pandas import aplicar_filtro_dataset
+                    from lbds.core.pandas_utils import aplicar_filtro_dataset
                     df = aplicar_filtro_dataset(df, etapa.dataset_filtro)
                     
                 csvs_lidos += 1
@@ -498,7 +498,7 @@ class DatasetTreinamento:
                 if mask.any():
                     df.loc[mask, "alvo"] = "validacao"
                 if etapa.dataset_filtro:
-                    from util_pandas import aplicar_filtro_dataset
+                    from lbds.core.pandas_utils import aplicar_filtro_dataset
                     df = aplicar_filtro_dataset(df, etapa.dataset_filtro)
 
                 df_val = df[df["alvo"].str.strip() == "validacao"]
@@ -566,7 +566,7 @@ class DatasetTreinamento:
         
         # Aplica filtro de dataset se configurado
         if entrada.dataset_filtro:
-            from util_pandas import aplicar_filtro_dataset
+            from lbds.core.pandas_utils import aplicar_filtro_dataset
             df = aplicar_filtro_dataset(df, entrada.dataset_filtro)
             
         if ids_permitidos is not None:
@@ -641,7 +641,7 @@ class DatasetTreinamento:
                 f"Defina a variável: export {nome_var}=\"sua_chave_fernet\""
             )
         try:
-            from util import UtilCriptografia
+            from lbds.core.util import UtilCriptografia
             os.environ['CHAVE_CRIPT'] = chave
             cripto = UtilCriptografia()
             print("CHAVE FERNET CARREGADA _o/")
@@ -709,7 +709,7 @@ class DatasetTreinamento:
         mensagens = []
         erros = []
         
-        from util import UtilTextos as Util
+        from lbds.core.util import UtilTextos as Util
         
         for par in arquivos_filtrados:
             try:
@@ -815,7 +815,7 @@ class DatasetTreinamento:
         except Exception:
             pass  # Saída é opcional para exportação do dataset completo
 
-        from util import UtilTextos as Util
+        from lbds.core.util import UtilTextos as Util
 
         mensagens = []
         erros = []

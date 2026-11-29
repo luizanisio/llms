@@ -56,6 +56,9 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
@@ -79,7 +82,7 @@ for PROTOCOL in "${PROTOCOLS[@]}"; do
     echo "=== Hora: $(date) ==="
     echo "============================================================"
 
-    python $SRC_DIR/util_vllm_batch.py --config $BASE_DIR/$CONFIG_FILE
+    python -m lbds extrair --config $BASE_DIR/$CONFIG_FILE
 
     echo "=== Protocolo $PROTOCOL finalizado: $(date) ==="
 done

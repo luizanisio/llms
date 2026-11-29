@@ -7,21 +7,25 @@ PyYAML==6.0.3
 
 ipywidgets==8.1.7
 matplotlib==3.10.3
-fuzzywuzzy==0.18.0
 tensorboardX==2.6.2.2
 tiktoken==0.9.0
 xlsxwriter==3.2.9
 pandas==2.3.3
 openpyxl==3.1.5
 seaborn==0.13.2
-scikit-posthocs
 
 # ==============================================================================
-# 📊 COMPARAÇÕES E ANÁLISE (JsonAnalise)
+# 📊 EXTRAÇÃO, COMPARAÇÕES E ANÁLISE — pacote lb-ds (https://github.com/luizanisio/lb-ds)
 # ==============================================================================
+# Instalado do PyPI (https://pypi.org/project/lb-ds/) SEM extras, para não alterar o stack
+# CUDA/PyTorch deste ambiente. Para desenvolver o pacote junto (repositório irmão), instale-o
+# em modo editável DEPOIS deste arquivo: pip install -e ../lb-ds (a partir da raiz llms/).
+# Se a versão do editável diferir da fixada aqui, um novo pip install -r a troca pela do PyPI.
+lb-ds==0.1.0
+# bert_score: métricas BERTScore do lb-ds usando o torch deste ambiente
+# rouge-score: também usado diretamente pelo treino (treinar_unsloth_util.py)
 bert_score==0.3.13
 rouge-score==0.1.2
-python-Levenshtein==0.27.3
 
 # ==============================================================================
 # ⚙️  UTIL

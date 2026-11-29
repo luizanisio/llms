@@ -13,7 +13,7 @@ Hierarquia:
       ├── UtilPredicaoUnsloth   — Unsloth (FastLanguageModel.for_inference)
       └── UtilPredicaoOllama    — Ollama (API local)
 
-Saída padronizada (compatível com get_resposta de util_openai.py):
+Saída padronizada (compatível com get_resposta de lbds.extracao.clientes_api):
     {
         "resposta": str | dict,
         "usage": {
@@ -70,8 +70,8 @@ from treinar_unsloth_export import (
     gerar_estatisticas_predicoes,
     gerar_estatisticas_predicoes_etapas,
 )
-from util import UtilEnv
-from util_print import print_cores
+from lbds.core.util import UtilEnv
+from lbds.core.print_utils import print_cores
 logger = get_logger(__name__)
 
 # Intervalo mínimo entre logs de progresso (segundos)
@@ -287,7 +287,7 @@ class UtilPredicao(ABC):
             resposta = str(resposta)
         if self.formato_json and resposta.strip():
             try:
-                from util import UtilTextos
+                from lbds.core.util import UtilTextos
                 json_obj = UtilTextos.mensagem_to_json(resposta)
                 if json_obj:
                     return json.dumps(json_obj, ensure_ascii=False, indent=2)
@@ -948,7 +948,7 @@ class UtilPredicaoVLLM(UtilPredicao):
 
     def _preparar_para_execucao(self) -> bool:
         try:
-            from treinar_vllm_inference import VLLM_AVAILABLE
+            from lbds.extracao.vllm_inference import VLLM_AVAILABLE
             if not VLLM_AVAILABLE:
                 logger.error("❌ vLLM não está instalado! Instale com: pip install vllm")
                 return False
@@ -959,7 +959,7 @@ class UtilPredicaoVLLM(UtilPredicao):
 
     def carregar_modelo(self) -> None:
         import torch
-        from treinar_vllm_inference import VLLMInferenceEngine, get_recommended_config
+        from lbds.extracao.vllm_inference import VLLMInferenceEngine, get_recommended_config
 
         # Libera memória GPU de processos anteriores (ex: modelo HF/Unsloth
         # ainda carregado, ou caches CUDA residuais) antes de inicializar
@@ -1385,7 +1385,7 @@ class UtilPredicaoOllama(UtilPredicao):
 
     def carregar_modelo(self) -> None:
         """Verifica disponibilidade da API e do modelo no Ollama."""
-        from util_openai import UtilOllama
+        from lbds.extracao.clientes_api import UtilOllama
 
         try:
             status = UtilOllama.status(api_url=self._ollama_url)
@@ -1408,7 +1408,7 @@ class UtilPredicaoOllama(UtilPredicao):
         self._modelo_carregado = True
 
     def predizer(self, messages: list, prompt_texto: str) -> Dict[str, Any]:
-        from util_openai import UtilOllama
+        from lbds.extracao.clientes_api import UtilOllama
 
         tempo_inicio = time.time()
         try:
@@ -1468,8 +1468,9 @@ class UtilPredicaoOllama(UtilPredicao):
 
 if __name__ == "__main__":
     import argparse
-    from util import UtilEnv
-    UtilEnv.carregar_env(pastas=['../../src', '../src'])  # Carrega variáveis de ambiente do .env
+    from lbds.core.util import UtilEnv
+    _PASTA_SRC = os.path.dirname(os.path.abspath(__file__))
+    UtilEnv.carregar_env(pastas=['./', os.path.dirname(_PASTA_SRC), _PASTA_SRC])  # llms/.env ou src/.env (legado)
 
     parser = argparse.ArgumentParser(description="Testar predições com diferentes engines")
     parser.add_argument("yaml_path", help="Caminho para o arquivo YAML de configuração")

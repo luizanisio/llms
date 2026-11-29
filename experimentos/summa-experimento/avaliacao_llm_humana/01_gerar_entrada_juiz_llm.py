@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gera o parquet de entrada para o juiz LLM (util_vllm_batch.py).
+Gera o parquet de entrada para o juiz LLM (lbds-extrair).
 
 Para cada um dos 70 documentos de avaliação e para cada um dos 3 modelos
 (GPT-5, Qwen 235b, Qwen 7b), monta o prompt completo do juiz substituindo

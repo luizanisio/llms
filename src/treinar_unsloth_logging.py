@@ -34,7 +34,7 @@ from typing import Optional
 from datetime import datetime
 
 # Importa suporte a cores ANSI
-from util_print import aplicar_cores
+from lbds.core.print_utils import aplicar_cores
 
 
 # ---------------------------------------------------------------------------

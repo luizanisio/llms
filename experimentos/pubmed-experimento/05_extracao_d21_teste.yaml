@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D21: CL fundido — fronteiras virtuais (LoRA 16 bits, sem gating)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d21_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d21_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

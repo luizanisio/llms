@@ -15,10 +15,10 @@ import time
 import pandas as pd
 from tqdm import tqdm
 
-sys.path.append("../../src")
-from util import UtilEnv, Util
+from lbds.core.util import UtilEnv, Util
 
-# ATENÇÃO: preencher o email na variável EMAIL_PUBMED do arquivo .env em src ou na pasta atual
+# ATENÇÃO: preencher o email na variável EMAIL_PUBMED do .env da raiz do projeto (llms/.env;
+# modelo em llms/.env_template). A busca também é ascendente a partir da pasta atual.
 if not UtilEnv.carregar_env(pastas = ['../', './', '../../src']):
     print('-' * 50)
     print('🚩 Erro: Não foi possível encontrar o arquivo .env')

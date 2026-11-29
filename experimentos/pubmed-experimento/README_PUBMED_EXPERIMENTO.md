@@ -34,7 +34,7 @@ Isso gerará os arquivos prontos na pasta `dados/` (ex: `pubmed-rct-20k.parquet`
 ### 3. Extração de Dados com Modelos Base (Baseline)
 Antes de treinar, extraímos os dados usando o modelo original (zero-shot, Protocolo A) para gerar o baseline de comparação. O script de job submete a inferência no HPC utilizando a configuração do arquivo YAML.
 ```bash
-python ../../src/util_vllm_batch.py --config 02_pubmed_rct_1_5b.yaml
+lbds-extrair --config 02_pubmed_rct_1_5b.yaml
 ```
 Ajuste os caminhos no arquivo yaml se necessário.
 

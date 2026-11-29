@@ -55,6 +55,9 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "Disco    :"
@@ -74,10 +77,10 @@ for CONFIG_FILE in "${CONFIGS[@]}"; do
     echo "=== Hora: $(date) ==="
     echo "============================================================"
 
-    # Sem guarda de "arquivo já existe": o util_vllm_batch.py retoma sozinho —
+    # Sem guarda de "arquivo já existe": o lbds extrair retoma sozinho —
     # ignora itens já processados e usa a coluna "rodada" da saída para não
     # ultrapassar o limite de 'tentativas' definido no YAML.
-    if ! python $SRC_DIR/util_vllm_batch.py --config $BASE_DIR/$CONFIG_FILE; then
+    if ! python -m lbds extrair --config $BASE_DIR/$CONFIG_FILE; then
         echo "Erro na extração de $CONFIG_FILE!"
         EXTRACOES_COM_ERRO=true
     fi
@@ -103,7 +106,7 @@ else
     if [ -n "$SAIDA_PASTA" ] && [ -d "$BASE_DIR/$SAIDA_PASTA" ]; then
         echo "Pasta de saída ($SAIDA_PASTA) já existe. Ignorando a comparação."
     else
-        python "$SRC_DIR/comparar_extracoes.py" --config "$CONFIG_COMPARA"
+        python -m lbds comparar --config "$CONFIG_COMPARA"
     fi
 fi
 

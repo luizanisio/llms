@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D14: PT LoRA completo + CL por etapas FF-only
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d14_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d14_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

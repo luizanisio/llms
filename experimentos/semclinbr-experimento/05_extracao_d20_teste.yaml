@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D20: Controle — PT-unfreezing puro (75%→50%→25%→0%), dados completos
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d20_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d20_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

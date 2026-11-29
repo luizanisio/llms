@@ -79,7 +79,7 @@ PROTOCOLOS = ['base', 'prof', 'a','b', 'c', 'd1', 'd2','d3','d4','d5','d6','d7',
 # juízes diferentes nunca se misturem. Para incluir um juiz, acrescente um perfil
 # aqui: o restante do script lê apenas as variáveis definidas por aplicar_juiz().
 #
-#   modelo                 modelo.caminho passado ao util_vllm_batch.py
+#   modelo                 modelo.caminho passado ao lbds-extrair
 #   pasta                  artefatos do juiz: entrada/saida/config_juiz_{p}, logs e RESUMO
 #   isolado                False → grava a coluna 'avaliacao' nos parquets de PASTA_SAIDA_EXTRACAO
 #                                  e sincroniza o parquet completo dos protocolos especiais;
@@ -87,12 +87,12 @@ PROTOCOLOS = ['base', 'prof', 'a','b', 'c', 'd1', 'd2','d3','d4','d5','d6','d7',
 #                                  de arquivo, mesma coluna 'avaliacao'); PASTA_SAIDA_EXTRACAO e
 #                                  os parquets completos são apenas lidos
 #   workers                batch_size do YAML (requisições simultâneas ao provedor)
-#   tentativas             tentativas por instância no util_vllm_batch.py
+#   tentativas             tentativas por instância no lbds-extrair
 #   tokens_saida_estimado  tokens de saída por instância; usado só pelo --tokens
 #   protocolos             lista usada sem --protocolos (None → PROTOCOLOS)
 #
 # A coluna se chama 'avaliacao' em todos os perfis: o juiz é identificado pela pasta,
-# não pelo nome da coluna. Assim comparar_extracoes.py e realizar_avaliacoes.py leem
+# não pelo nome da coluna. Assim lbds-comparar e lbds-avaliar leem
 # qualquer juiz com o mesmo campos_parquet.avaliacao: "avaliacao".
 JUIZES = {
     # Juiz principal. gpt5 e gpt5-chat são o mesmo modelo, em implementações diferentes
@@ -196,21 +196,20 @@ aplicar_juiz(JUIZ_PADRAO)
 ARQUIVO_INTEGRAS = os.path.join(SCRIPT_DIR, 'dados', 'integras_experimento_summa_novos.parquet')
 ARQUIVO_DIVISAO = os.path.join(SCRIPT_DIR, 'dados', 'divisao_Qwen235b_Qwen7b.csv')
 PROMPT_TEMPLATE_PATH = os.path.join(SCRIPT_DIR, 'avaliacao_llm_humana', 'prompt_juiz_llm.txt')
-PASTA_SRC = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', 'src'))
-UTIL_VLLM_BATCH = os.path.join(PASTA_SRC, 'util_vllm_batch.py')
-# Código de saída do util_vllm_batch.py quando a API recusa por falta de crédito (HTTP 402).
-# Mesmo valor de CODIGO_SAIDA_PAGAMENTO em src/util_vllm_batch.py.
-CODIGO_SAIDA_PAGAMENTO = 3
+# Extração em lote do pacote lb-ds (mesmo interpretador deste script)
+CMD_LBDS_EXTRAIR = [sys.executable, '-m', 'lbds', 'extrair']
+# Código de saída do lbds-extrair quando a API recusa por falta de crédito (HTTP 402).
+from lbds.extracao.batch import CODIGO_SAIDA_PAGAMENTO
 
 
 def _relatar_falha_batch(protocolo, returncode):
-    """Registra a falha do util_vllm_batch.py, destacando a falta de crédito."""
+    """Registra a falha do lbds-extrair, destacando a falta de crédito."""
     if returncode == CODIGO_SAIDA_PAGAMENTO:
         logging.error(f"  ⛔ [{protocolo}] API do juiz sem crédito — juiz interrompido, notas NÃO aplicadas. "
                       f"Os itens recusados seguem pendentes: reponha o crédito e rode "
                       f"python 07_avaliacao_llm.py{_cli_juiz()} --protocolos {protocolo} --continuar")
     else:
-        logging.error(f"  ✗ util_vllm_batch.py retornou código {returncode}")
+        logging.error(f"  ✗ lbds-extrair retornou código {returncode}")
 
 # Padrão de nome dos parquets de saída
 PADRAO_PARQUET = 'saida_qwen7b({protocolo})_teste.parquet'
@@ -256,7 +255,7 @@ MAX_TOKENS_SAIDA = 8192
 #ROPE_LIKERT = 0.1579  # calibrada pela divergência média entre os 3 avaliadores do grupo
 ROPE_LIKERT = None
 # Réplicas do mesmo protocolo (controle negativo): a ROPE é calibrada pela divergência
-# entre as notas do juiz nelas, com o calibrar_rope() do realizar_avaliacoes.py.
+# entre as notas do juiz nelas, com o calibrar_rope() do lbds.avaliacao.pipeline.
 # None ou [] desliga a calibração.
 ROPE_PROTOCOLOS = ['d1', 'd1a', 'd1b']
 
@@ -665,7 +664,7 @@ def mapear_avaliacoes_juiz(df_juiz):
 def chaves_concluidas_juiz(arquivo_saida):
     """Chaves com resposta e sem erro na saída do juiz.
 
-    Mesmo critério de retomada do util_vllm_batch.py: essas chaves não são reenviadas.
+    Mesmo critério de retomada do lbds-extrair: essas chaves não são reenviadas.
     """
     if not os.path.isfile(arquivo_saida):
         return set()
@@ -700,11 +699,11 @@ def situacao_juiz(protocolo):
 
 
 # ---------------------------------------------------------------------------
-# Geração do YAML para util_vllm_batch.py
+# Geração do YAML para lbds-extrair
 # ---------------------------------------------------------------------------
 
 def gerar_yaml(protocolo, arquivo_entrada, arquivo_saida):
-    """Gera o conteúdo YAML para chamar o util_vllm_batch.py como juiz."""
+    """Gera o conteúdo YAML para chamar o lbds-extrair como juiz."""
     pasta_base = os.path.abspath(os.path.join(SCRIPT_DIR, PASTA_SAIDA_AVALIACAO))
     return f"""\
 # Gerado automaticamente por 07_avaliacao_llm.py — juiz {JUIZ}, protocolo {protocolo}
@@ -943,7 +942,7 @@ def processar_protocolo(protocolo, integras_idx, template, refazer):
     Fluxo:
         1. Carrega parquet de extração
         2. Separa instâncias: inválidas (nota 1 direta) vs. válidas (enviar ao juiz)
-        3. Gera parquet de entrada e YAML, chama util_vllm_batch.py
+        3. Gera parquet de entrada e YAML, chama lbds-extrair
         4. Mergeia resultados no parquet original e salva com backup
 
     Returns:
@@ -1012,7 +1011,7 @@ def processar_protocolo(protocolo, integras_idx, template, refazer):
 
     logging.info(f"  → {len(entradas_juiz)} instâncias para enviar ao juiz LLM")
 
-    # ----- Gerar artefatos para util_vllm_batch.py -----
+    # ----- Gerar artefatos para lbds-extrair -----
     arqs = arquivos_juiz(protocolo)
     pasta_trabalho = arqs['pasta']
     os.makedirs(pasta_trabalho, exist_ok=True)
@@ -1055,9 +1054,9 @@ def processar_protocolo(protocolo, integras_idx, template, refazer):
         f.write(yaml_content)
     logging.info(f"  → YAML: {os.path.basename(yaml_path)}")
 
-    # ----- Chamar util_vllm_batch.py -----
-    logging.info(f"  → Executando util_vllm_batch.py ({MODELO_JUIZ}, {WORKERS_YAML} workers)...")
-    cmd = [sys.executable, UTIL_VLLM_BATCH, '--config', yaml_path]
+    # ----- Chamar lbds-extrair -----
+    logging.info(f"  → Executando lbds-extrair ({MODELO_JUIZ}, {WORKERS_YAML} workers)...")
+    cmd = [*CMD_LBDS_EXTRAIR, '--config', yaml_path]
     resultado = subprocess.run(cmd, cwd=pasta_trabalho)
 
     if resultado.returncode != 0:
@@ -1310,8 +1309,8 @@ def continuar_protocolo(protocolo, integras_idx, template):
         with open(arqs['yaml'], 'w', encoding='utf-8') as f:
             f.write(gerar_yaml(protocolo, arqs['entrada'], arqs['saida']))
 
-        logging.info(f"  → Executando util_vllm_batch.py ({MODELO_JUIZ}, {WORKERS_YAML} workers)...")
-        cmd = [sys.executable, UTIL_VLLM_BATCH, '--config', arqs['yaml']]
+        logging.info(f"  → Executando lbds-extrair ({MODELO_JUIZ}, {WORKERS_YAML} workers)...")
+        cmd = [*CMD_LBDS_EXTRAIR, '--config', arqs['yaml']]
         resultado = subprocess.run(cmd, cwd=arqs['pasta'])
         if resultado.returncode != 0:
             _relatar_falha_batch(protocolo, resultado.returncode)
@@ -1610,7 +1609,7 @@ def resolver_rope(rope_cli, replicas_cli):
 
     Prioridade: --rope > calibração pelas réplicas (--rope-protocolos ou
     ROPE_PROTOCOLOS) > ROPE_LIKERT. A calibração usa o calibrar_rope() do
-    realizar_avaliacoes.py: a menor margem sob a qual TODOS os pares de réplicas
+    lbds.avaliacao.pipeline: a menor margem sob a qual TODOS os pares de réplicas
     seriam 'equivalentes' ao limiar (máximo da rope_minima_equivalencia entre os pares).
 
     Se a validação das réplicas falhar, mostra os problemas e pergunta se continua
@@ -1641,9 +1640,7 @@ def resolver_rope(rope_cli, replicas_cli):
     comuns = sorted(set.intersection(*(set(m) for m in notas.values())))
     matriz = pd.DataFrame({p: [notas[p][c] for c in comuns] for p in replicas})
 
-    if PASTA_SRC not in sys.path:
-        sys.path.insert(0, PASTA_SRC)
-    from realizar_avaliacoes import calibrar_rope
+    from lbds.avaliacao.pipeline import calibrar_rope
     calibracao = calibrar_rope(matriz, replicas)
     rope = float(calibracao['rope_notas'])
 
@@ -1698,7 +1695,7 @@ def _sensibilidade_rope(df_pareado, nomes, rope, matriz_pares):
     """Quantos pares mudam de categoria com ROPE/2, ROPE e 2·ROPE.
 
     Mesma varredura das métricas automáticas (_sensibilidade_rope do
-    comparar_extracoes_baycomp.py): a ROPE muda as probabilidades, então cada
+    lbds.comparacao.baycomp_runner): a ROPE muda as probabilidades, então cada
     valor exige uma nova matriz de pares.
     """
     referencia = round(rope, 6)
@@ -1729,7 +1726,7 @@ def _md_rope(rope_info, pasta):
 
     calibracao = rope_info['calibracao']
     if calibracao is not None:
-        # Mesma calibração do realizar_avaliacoes.py: menor margem sob a qual todos
+        # Mesma calibração do lbds.avaliacao.pipeline: menor margem sob a qual todos
         # os pares de réplicas seriam 'equivalentes' ao limiar
         colunas = ['Par', 'n', 'Divergência abs. (notas)', 'Viés médio (notas)', 'IC 95% notas']
         tabela = calibracao['tabela'][colunas]
@@ -1739,7 +1736,7 @@ def _md_rope(rope_info, pasta):
             md.append(f"| {linha['Par']} | {linha['n']} | {linha['Divergência abs. (notas)']:.4f} | "
                       f"{linha['Viés médio (notas)']:+.4f} | {linha['IC 95% notas']} |")
         md.append('\n> A ROPE é a menor margem sob a qual TODOS os pares de réplicas seriam '
-                  'classificados como `equivalente` ao limiar (calibrar_rope do realizar_avaliacoes.py).  ')
+                  'classificados como `equivalente` ao limiar (calibrar_rope do lbds.avaliacao.pipeline).  ')
         tabela.to_csv(os.path.join(pasta, 'resumo_rope_calibracao.csv'), index=False, encoding='utf-8')
         md.append('> Dados exportados: `resumo_rope_calibracao.csv`\n')
     return md
@@ -1877,9 +1874,7 @@ def gerar_resumo_avaliacao(protocolos, rope_info, recorte=None):
 
         try:
             # Importar o módulo de análise bayesiana
-            if PASTA_SRC not in sys.path:
-                sys.path.insert(0, PASTA_SRC)
-            from util_est_bayesiana import matriz_pares, sintese, heatmap, grafico_diferencas
+            from lbds.comparacao.bayesiana import matriz_pares, sintese, heatmap, grafico_diferencas
 
             # Montar DataFrame pareado: alinhar por chave
             chaves_comuns = None
@@ -2122,8 +2117,6 @@ def main():
         (ARQUIVO_INTEGRAS, "Parquet de íntegras"),
         (PROMPT_TEMPLATE_PATH, "Template do prompt do juiz"),
     ]
-    if not args.tokens:
-        arquivos_essenciais.append((UTIL_VLLM_BATCH, "util_vllm_batch.py"))
     for caminho, desc in arquivos_essenciais:
         if not os.path.isfile(caminho):
             logging.error(f"{desc} não encontrado: {caminho}")

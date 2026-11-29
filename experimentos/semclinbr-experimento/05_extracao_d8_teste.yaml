@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D8: CL acumulado, LoRA-only (ablação CL sem escalonamento)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d8_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d8_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

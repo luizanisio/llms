@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração do Juiz LLM — Avaliação de Extrações SUMMA
-# Executar com: python ../../../src/util_vllm_batch.py --config 02_extracao_70.yaml
-# Visualizar com: python ../../../src/util_vllm_batch.py --config 02_extracao_70.yaml --view
+# Executar com: lbds-extrair --config 02_extracao_70.yaml
+# Visualizar com: lbds-extrair --config 02_extracao_70.yaml --view
 # ==========================================================================
 #
 # IMPORTANTE: Antes de executar este YAML, gere o parquet de entrada com:

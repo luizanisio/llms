@@ -52,6 +52,9 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
@@ -102,7 +105,7 @@ for EXTRACT_CONFIG in "${EXTRACT_CONFIGS[@]}"; do
     echo "=> Já extraído. Arquivo $ARQUIVO_SAIDA encontrado. Pulando."
   else
     echo "=> Arquivo $ARQUIVO_SAIDA não encontrado. Iniciando extração..."
-    python $SRC_DIR/util_vllm_batch.py --config "$BASE_DIR/$EXTRACT_CONFIG"
+    python -m lbds extrair --config "$BASE_DIR/$EXTRACT_CONFIG"
   fi
 done
 

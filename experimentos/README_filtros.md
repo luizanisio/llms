@@ -13,14 +13,14 @@ referência da sintaxe desses filtros, de onde cada um age e das armadilhas conh
 
 | Etapa | Script | Chave no YAML | O que recorta |
 | :-- | :-- | :-- | :-- |
-| **02 / 05** — Extração (inferência) | [`util_vllm_batch.py`](../src/util_vllm_batch.py) | `entrada.filtro` | Quais documentos o modelo vai processar |
+| **02 / 05** — Extração (inferência) | [`lbds-extrair`](https://github.com/luizanisio/lb-ds) | `entrada.filtro` | Quais documentos o modelo vai processar |
 | **04** — Treinamento (entrada) | [`treinar_unsloth.py`](../src/treinar_unsloth.py) | `curriculum.entrada.dataset_filtro` | Universo de documentos disponível para todo o treino |
 | **04** — Treinamento (etapa do currículo) | [`treinar_unsloth.py`](../src/treinar_unsloth.py) | `curriculum.divisao[].dataset_filtro` | Quais documentos entram **naquela etapa** do CL |
-| **03 / 06** — Comparação | [`comparar_extracoes.py`](../src/comparar_extracoes.py) | `configuracao_comparacao.filtro` | Quais documentos entram nas métricas |
-| **03 / 06** — Comparação (por modelo) | [`comparar_extracoes.py`](../src/comparar_extracoes.py) | `modelos_comparacao[].dataset_filtro` | Recorte extra aplicado a um parquet específico |
+| **03 / 06** — Comparação | [`lbds-comparar`](https://github.com/luizanisio/lb-ds) | `configuracao_comparacao.filtro` | Quais documentos entram nas métricas |
+| **03 / 06** — Comparação (por modelo) | [`lbds-comparar`](https://github.com/luizanisio/lb-ds) | `modelos_comparacao[].dataset_filtro` | Recorte extra aplicado a um parquet específico |
 
 Todos usam a mesma função de baixo nível: `aplicar_filtro_dataset()` em
-[`util_pandas.py`](../src/util_pandas.py).
+[`lbds.core.pandas_utils`](https://github.com/luizanisio/lb-ds/blob/main/src/lbds/core/pandas_utils.py).
 
 ---
 
@@ -55,7 +55,7 @@ coluna inexistente também **abortam** com `ValueError`. Os YAMLs dos experiment
 dicionário.
 
 > ⚠️ **Exceção:** em `entrada.filtro.dataset_filtro` da extração
-> ([`util_vllm_batch.py`](../src/util_vllm_batch.py)), só a forma **dicionário** é aplicada;
+> ([`lbds-extrair`](https://github.com/luizanisio/lb-ds)), só a forma **dicionário** é aplicada;
 > strings de query são ignoradas sem aviso.
 
 ---
@@ -229,7 +229,7 @@ modelo e não os outros quebra o pareamento e enviesa a comparação.
 ## 6. O CSV de Divisão: Onde Nascem `dificuldade` e `alvo`
 
 O arquivo de divisão é **gerado pela comparação inicial** (`03_*`), não escrito à mão. Ao comparar
-a referência contra o modelo base, [`util_json_divisoes.py`](../src/util_json_divisoes.py) grava em
+a referência contra o modelo base, [`lbds.comparacao.json_divisoes`](https://github.com/luizanisio/lb-ds/blob/main/src/lbds/comparacao/json_divisoes.py) grava em
 `compara/<analise>/divisoes/` um CSV por modelo com todas as métricas por documento mais as
 colunas de controle:
 

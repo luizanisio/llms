@@ -1,5 +1,6 @@
 import os
 import sys
+import shutil
 import tempfile
 import subprocess
 import yaml
@@ -15,7 +16,7 @@ def main():
         
     print(f"Modelo selecionado: {model_path}")
     
-    # Criar ambiente temporário para util_vllm_batch.py
+    # Criar ambiente temporário para o lbds-extrair (pacote lb-ds)
     with tempfile.TemporaryDirectory() as temp_dir:
         input_dir = os.path.join(temp_dir, "entrada")
         output_dir = os.path.join(temp_dir, "saida")
@@ -32,7 +33,9 @@ def main():
             },
             "vllm": {
                 "max_model_len": 512,
-                "gpu_memory_utilization": 0.90
+                "gpu_memory_utilization": 0.90,
+                # O padrão (256) faz o aquecimento do sampler estourar GPUs de 12 GB no WSL
+                "max_num_seqs": 8
             },
             "geracao": {
                 "max_tokens": 256,
@@ -52,14 +55,17 @@ def main():
         with open(config_path, "w", encoding="utf-8") as f:
             yaml.dump(config, f, allow_unicode=True)
             
-        print("\nIniciando inferência com util_vllm_batch.py (vLLM)...")
+        print("\nIniciando inferência com lbds-extrair (vLLM)...")
         print(f"Prompt: '{prompt_text}'")
-        
-        util_script = os.path.abspath(os.path.join(base_dir, "..", "src", "util_vllm_batch.py"))
-        
+
+        lbds_extrair = shutil.which("lbds-extrair")
+        if not lbds_extrair:
+            print("\nComando lbds-extrair não encontrado: instale o pacote lb-ds (ver experimentos/README.md, Passo 4).")
+            return
+
         try:
-            # Executa o util_vllm_batch.py passando o config.yaml gerado
-            subprocess.run([sys.executable, util_script, "--config", config_path], check=True)
+            # Executa o lbds-extrair passando o config.yaml gerado
+            subprocess.run([lbds_extrair, "--config", config_path], check=True)
             
             # Ler saída gerada
             output_file = os.path.join(output_dir, "teste.txt")

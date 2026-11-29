@@ -1,7 +1,7 @@
 # ==========================================================================
 # Configuração para extração com vLLM do modelo treinado (Test Cases)
 # Protocolo D23: PT fundido puro por gating de LR, sem CL (LoRA 16 bits)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_d23_teste.yaml
+# Executar com: lbds-extrair --config 05_extracao_d23_teste.yaml
 # ==========================================================================
 
 # --- Miscelânea ---

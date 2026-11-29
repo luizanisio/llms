@@ -1,5 +1,5 @@
 # Configuração para comparação de extrações - Experimento PubMed 
-# Executar com: python ../../src/comparar_extracoes.py --config 03_compara_prof_full.yaml
+# Executar com: lbds-comparar --config 03_compara_prof_full.yaml
 # Zipar e apagar a pasta: zip -r "analises_comparacao_pubmed (full).zip" "analises_comparacao_pubmed (full)"
 #                         rm -rf "analises_comparacao_pubmed (full)"
 

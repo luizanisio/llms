@@ -1,11 +1,23 @@
-# python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_lora_full.yaml --reset
-
 # ==========================================================================
-# CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 1.5B (PUIL LoRA -> Full)
+# PUIL-MINI · puil_lora_full — troca de regime Full → QLoRA em 3 etapas (≈ protocolo d5)
 # ==========================================================================
-# Ambiente: RTX 3060 (12Gb VRAM)
-# Modo: curriculum (LoRA-completo → FF-completo, nbits=4 global)
-# Objetivo: Protocolo d6 em miniatura para validar a transição LoRA->FF.
+# Valida   : a máquina de estados entre etapas — descarga e recarga do modelo com troca de
+#            quantização (4→16 bits ao entrar no Full, 16→4 bits ao voltar ao LoRA), continuação
+#            do adaptador entre etapas LoRA, troca de divisão (50% → 100%) e merge+save LoRA→base.
+# Etapas   : 1) Full FT 16b · divisao_puil_50.csv (30 treino) · batch 1 × 8 · LR 5e-06
+#            2) LoRA 4b     · divisao_puil_50.csv (30 treino) · batch 3 × 8 · LR 2e-05
+#            3) LoRA 4b     · divisao_puil.csv    (80 treino) · batch 5 × 8 · LR 2e-05
+#            1 época por etapa · seq 256 · r=8, α=32 · validação: 10 registros
+# Nome     : histórico — a ordem efetiva é Full → LoRA → LoRA (o inverso do d6), sem critério de
+#            dificuldade. As etapas 2 e 3 compartilham o alias "completo".
+# Saída    : treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_full) — modelo completo (LoRA mesclado)
+#            → extração: 05_extracao_treino_puil_lora_full.yaml
+# Esperado : melhor eval_loss por etapa = 3.2405 → 3.4433 → 3.4523 (RESUMO: 3.452273) · ~7 min
+#            · pico de ~11,6 GB reservados na etapa Full. Igual ao treino de 05/07 com TRL 1.0.0.
+# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 29/11/2026.
+# Obs.     : a seção `treinamento` traz padrões (épocas, LR, max_seq_length, batch); os campos
+#            de cada etapa em `curriculum.divisao` têm prioridade. Os valores acima são os efetivos.
+# Executar : python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_lora_full.yaml --reset
 # ==========================================================================
 
 misc:
@@ -13,10 +25,12 @@ misc:
   - /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento
   - /mnt/d/wsl_dev/llms/experimentos/puil-mini-experimento
   - /opt/app-root/src/luiz/llms/experimentos/puil-mini-experimento
+  - .                 # fallback: a pasta deste YAML (repositório clonado em outro caminho)
   pastas_modelos:
   - /students/luiz.abatitucci/models
   - /mnt/d/wsl_ollama/hf-models
   - /opt/app-root/src/luiz/llms/_models
+  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models)
 
 curriculum:
   saida:
@@ -90,6 +104,8 @@ treinamento:
   warmup_steps: 5
   weight_decay: 0.01
   optim: adamw_8bit
+  loss_type: nll           # TRL 1.7 usa chunked_nll por padrão: com contexto curto (256) ele gasta mais VRAM
+                           # (cópias fp32 da lm_head) e estoura a RTX 3060 no Full FT. nll = comportamento do TRL 1.0.
   lr_scheduler_type: cosine
   seed: 3407
   nbits: 4

@@ -25,8 +25,6 @@ from typing import Optional
 import gc
 import torch
 
-# Configuração de path para permitir execução de qualquer diretório
-import util  # garante que a pasta src está no sys.path
 
 from treinar_unsloth_logging import get_logger, log_separador, log_bloco
 
@@ -209,9 +207,11 @@ def executar_reset(yaml_path: str, confirmar: bool = True) -> bool:
         return False
     
     # Exibe o que será removido
+    tipo_modelo = _detectar_tipo_modelo_saida(output_dir)
+    rotulo_modelo = "Modelo FULL" if tipo_modelo == 'full' else "Modelo LoRA"
     logger.info("<amarelo>\n⚠️  Os seguintes itens serão REMOVIDOS:</amarelo>")
     if tem_modelo:
-        logger.info(f"   • Modelo LoRA treinado em: {output_dir}")
+        logger.info(f"   • {rotulo_modelo} treinado em: {output_dir}")
     if tem_checkpoints:
         checkpoint_dir = os.path.join(output_dir, "chkpt")
         logger.info(f"   • {qtd_checkpoints} checkpoint(s) em: {checkpoint_dir}")
@@ -238,24 +238,43 @@ def executar_reset(yaml_path: str, confirmar: bool = True) -> bool:
                     logger.debug(f"   Removido: {item}")
             logger.info(f"<verde>   ✅ {removidos} checkpoint(s) removido(s) de: {checkpoint_dir}</verde>")
         
-        # Remove modelo LoRA (apenas arquivos do adapter, não a pasta inteira)
+        # Remove o modelo treinado (LoRA ou FULL) — apenas arquivos soltos, não a pasta inteira.
+        # Precisa remover também pesos/config do FULL: se sobrarem config.json + *.safetensors,
+        # _detectar_tipo_modelo_saida() devolve 'full' e o próximo treino parte desses pesos
+        # (e de um tokenizer parcial) em vez do modelo base.
         if tem_modelo:
-            arquivos_lora = [
+            arquivos_modelo = [
+                # adapter LoRA
                 'adapter_config.json',
                 'adapter_model.safetensors',
+                'adapter_model.bin',
+                # modelo FULL (pesos, índice de shards e configs)
+                'config.json',
+                'generation_config.json',
+                'model.safetensors.index.json',
                 'pytorch_model.bin',
+                'pytorch_model.bin.index.json',
+                # estado do trainer
                 'training_args.bin',
                 'trainer_state.json',
+                # tokenizer salvo junto do modelo
                 'tokenizer_config.json',
                 'special_tokens_map.json',
                 'tokenizer.json',
+                'tokenizer.model',
+                'vocab.json',
+                'merges.txt',
+                'added_tokens.json',
+                'chat_template.jinja',
             ]
-            for arq in arquivos_lora:
+            for arq in os.listdir(output_dir):
                 arq_path = os.path.join(output_dir, arq)
-                if os.path.exists(arq_path):
+                eh_peso = (arq.endswith('.safetensors')
+                           or (arq.startswith('pytorch_model') and arq.endswith('.bin')))
+                if os.path.isfile(arq_path) and (arq in arquivos_modelo or eh_peso):
                     os.remove(arq_path)
                     logger.debug(f"   Removido: {arq}")
-            logger.info(f"<verde>   ✅ Modelo LoRA removido de: {output_dir}</verde>")
+            logger.info(f"<verde>   ✅ {rotulo_modelo} removido de: {output_dir}</verde>")
         
         # Limpa arquivos de histórico (serão recriados no próximo treinamento)
         treino_dir = yaml_config.treinamento_dir
@@ -366,6 +385,6 @@ def executar_treinar(yaml_path: str, reset: bool = False) -> None:
     logger.info("<verde>✅ TREINAMENTO COMPLETO</verde>")
     log_separador(caractere="=", largura=80)
     
-    from util_sysinfo import MemoryLogger
+    from lbds.core.sysinfo import MemoryLogger
     MemoryLogger.set_nome_etapa("FIM DA EXECUÇÃO")
     MemoryLogger.finalizar()

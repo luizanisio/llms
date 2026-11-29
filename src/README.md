@@ -2,49 +2,36 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
+> **Extração, comparação e avaliação foram separadas no pacote [`lb-ds`](https://github.com/luizanisio/lb-ds)**
+> (`pip install lb-ds`). Esta pasta contém o pipeline de **treinamento**; os experimentos
+> chamam o pacote pelas CLIs `lbds-extrair`, `lbds-comparar` e `lbds-avaliar`.
+> O código anterior à separação está na tag `pre-lbds` deste repositório.
+
 ## Contents
 
-### Utilities
+### Utilities (específicos deste projeto)
 
 | File / Module | Role |
 |---|---|
-| `util.py` | General-purpose utilities (env loading, file I/O, logging) |
-| `util_print.py` | Process-aware grouped output with color support, DataFrame-to-Excel export |
-| `util_menu_opcoes.py` | Interactive CLI menus for selecting YAML files, folders, and generic files |
-| `util_json.py` | JSON schema validation, field extraction, and normalization |
-| `util_json_carga.py` | Dataset loading with field grouping and sub-level aggregation |
-| `util_json_dados.py` | Data access and manipulation utilities for JSON records |
-| `util_json_divisoes.py` | Train/validation/test splits by difficulty level based on F1 scores |
-| `util_json_exemplos.py` | Few-shot example selection and formatting |
-| `util_json_graficos.py` | Comparative performance plots, per-field and per-model graphics |
-| `util_json_relatorio.py` | JSON-based evaluation report generation |
-| `util_openai.py` | OpenAI API wrappers (chat, embeddings, retry logic) |
-| `util_prompt.py` | Prompt template construction and token budget management |
-| `util_sbert.py` | Sentence-BERT wrappers for semantic similarity |
-| `util_graficos.py` | Visualization utilities for metrics and comparisons |
-| `util_pandas.py` | DataFrame helpers and tabular processing utilities |
-| `util_tiktoken.py` | Token counting via tiktoken for cost estimation |
-| `util_sysinfo.py` | System resource monitoring (CPU, RAM, GPU) |
-| `util_get_resposta.py` | LLM response retrieval and parsing helpers |
-| `util_vllm_batch.py` | Batch inference utility using vLLM configured via YAML |
-| `util_vllm_batch_view.py` | Viewer for vLLM batch output and responses |
-| `util_ckan.py` | CKAN dataset loading and API interaction |
+| `util_tiktoken.py` | Token counting via tiktoken for cost estimation (training reports) |
+| `util_ckan.py` | CKAN dataset loading and API interaction (coleta do dataset STJ / Summa) |
 
-### Avaliação e Comparação (Evaluation & Statistics)
+### Módulos movidos para o pacote `lb-ds`
 
-| File / Module | Role |
-|---|---|
-| `realizar_avaliacoes.py` | Main script for batch evaluations of models |
-| `realizar_avaliacoes_graficos.py` | Charts and visual reports for model evaluations |
-| `comparar_extracoes.py` | YAML-driven comparison of structured extractions (BERTScore, ROUGE, Levenshtein) |
-| `comparar_extracoes_baycomp.py` | Bayesian statistical comparison for extractions |
-| `comparar_extracoes_graficos.py` | Chart generation for extraction comparisons |
-| `comparar_extracoes_util.py` | Utilities for the extraction comparison pipeline |
-| `comparar_extracoes_exemplo.py` | Few-shot examples and snippets for extractions |
-| `util_bertscore.py` | BERTScore-like metric implementation for evaluation |
-| `util_bertscore_service.py` | BERTScore as a local service for batch evaluation |
-| `util_analise_estatistica.py` | Statistical analysis (Wilcoxon, bootstrap, effect sizes) |
-| `util_est_bayesiana.py` | Bayesian estimation utilities for model performance comparisons |
+| Antigo (`src/`) | Novo (`lbds`) | CLI |
+|---|---|---|
+| `util.py`, `util_print.py`, `util_menu_opcoes.py`, `util_pandas.py`, `util_graficos.py`, `util_sysinfo.py` | `lbds.core.util`, `.print_utils`, `.menu`, `.pandas_utils`, `.graficos`, `.sysinfo` | — |
+| `util_vllm_batch.py`, `util_vllm_batch_view.py` | `lbds.extracao.batch`, `lbds.extracao.batch_view` | `lbds-extrair` |
+| `util_openai.py` | `lbds.extracao.clientes_api` | — |
+| `treinar_vllm_inference.py` | `lbds.extracao.vllm_inference` | — |
+| `comparar_extracoes.py` (+ `_util`, `_graficos`, `_baycomp`, `_exemplo`) | `lbds.comparacao.pipeline` (+ `dataset`, `graficos`, `baycomp_runner`, `templates`) | `lbds-comparar` |
+| `util_json*.py` | `lbds.comparacao.json_analise`, `json_carga`, `json_dados`, `json_divisoes`, `json_exemplos`, `json_graficos`, `json_relatorio` | — |
+| `util_bertscore.py`, `util_sbert.py` | `lbds.comparacao.bertscore`, `lbds.comparacao.sbert` | — |
+| `util_analise_estatistica.py`, `util_est_bayesiana.py` | `lbds.comparacao.estatistica`, `lbds.comparacao.bayesiana` | — |
+| `realizar_avaliacoes.py`, `realizar_avaliacoes_graficos.py` | `lbds.avaliacao.pipeline`, `lbds.avaliacao.graficos` | `lbds-avaliar` |
+
+Removidos: `util_bertscore_service.py` (sem uso) e `util/get_git.py` (substituído por `pip install lb-ds`).
+`util_prompt.py` foi movido para `src2/`.
 
 ### Training Pipeline (Unsloth / HF / vLLM)
 
@@ -68,24 +55,25 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 | `treinar_unsloth_dicas.py` | Inline documentation hints injected into YAML configuration files |
 | `treinar_model_loader.py` | Model loading via HF Transformers + PEFT (base & LoRA), 4-bit/8-bit quantization. |
 | `treinar_chat_templates.py` | Native HF chat-template module — auto-detects template by model family |
-| `treinar_vllm_inference.py` | Fast inference engine using vLLM (PagedAttention, continuous batching, multi-GPU) |
-| `treinar_realizar_predicoes.py` | Prediction and interactive inference classes for LLM models (HF, vLLM, Unsloth, Ollama) |
+| `treinar_realizar_predicoes.py` | Prediction and interactive inference classes for LLM models (HF, vLLM via `lbds.extracao.vllm_inference`, Unsloth, Ollama) |
 | `treinar_to_ollama.py` | Ollama Modelfile generator for importing merged HF models into Ollama |
 
-### Componentes Secundários e Testes (`src2/`)
+### Componentes Secundários (`src2/`)
 
 | File / Module | Role |
 |---|---|
 | `util_agentes.py` | Agent orchestration helpers (planning, memory, directed review) |
+| `util_prompt.py` | Legacy local HF/Unsloth prompt helper (`Prompt`, `UtilLLM`) used by `generate.py` / `teste_cuda.py` |
 | `util_ckan_teste.py` | Test scripts for CKAN dataset fetching |
-| `teste_*.py` | Unit tests for various utilities (e.g. `teste_util_json.py`, `teste_sbert.py`, `teste_ambiente.py`) |
-| `realizar_avaliacoes_teste.py` | Test execution script for evaluations |
+| `teste_ambiente.py`, `teste_cuda.py` | Environment and CUDA checks |
 | `treinar_gemma3.py` | Gemma-3 specific fine-tuning configuration |
 | `exportar_gguf.py` | GGUF export utility using Unsloth for quantized conversion |
 | `inst_deps_treina.py` | Automated dependency installer for training (Colab-aware) |
 | `generate.py` | Entry point for running single-prompt and JAMEX pipelines |
 | `debug_dataset_format.py` | Debug script — simulates dataset loading and chat-template formatting |
 | `debug_template.py` | Debug script — applies chat template to inspect formatted conversation output |
+
+Os testes das utilidades de comparação/avaliação migraram para `lb-ds/tests/`.
 
 ### Documentation
 
@@ -94,66 +82,23 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 | `treinar_unsloth.md` | Full documentation for the training package (Gemma-3, Deepseek, Llama, Qwen fine-tuning via YAML) |
 | `treinar_unsloth_unfreeze_fusao.md` | Progressive unfreezing and fusion documentation |
 | `treinar_readme_ollama.md` | Step-by-step guide to export a model to HF safetensors, convert to GGUF, and import into Ollama |
-| `realizar_avaliacoes.md` | Technical documentation for the model evaluation pipeline |
-| `comparar_extracoes.md` | Technical documentation for the YAML-driven extraction comparison tool |
-| `util_est_bayesiana_heatmap.md` | Guide for Bayesian estimation heatmap charts |
 | `util_ckan.md` | Documentation for the CKAN data handling utilities |
-| `util_bertscore.md` | Documentation for the BERTScore metrics and local service |
+
+Documentação de extração, comparação e avaliação (incluindo as regras de comparação de campos
+vazios): [`lb-ds/docs`](https://github.com/luizanisio/lb-ds/tree/main/docs).
 
 ### Requirements
 
 | File | Description |
 |---|---|
-| `requirements.txt` | Python dependencies for the general utilities |
+| `requirements.txt` | Python dependencies (training stack + `lb-ds` sem extras) |
 | `requirements-unsloth.txt` | Python dependencies specific to the Unsloth training pipeline |
 
 ## Important
 
-- The `.env_template` file in this directory is a **template only** and contains no real credentials and need to be copied to `.env` and filled with the actual credentials.
-
-# Como as métricas de comparação avaliam os campos
-
-## Definição de "efetivamente vazio"
-
-Um valor de campo é considerado **efetivamente vazio** quando é:
-- `None` (valor nulo)
-- `""` (string vazia exata)
-- `[]` (lista vazia)
-- `{}` (dicionário vazio)
-
-> **Nota:** Strings com espaços (`"   "`), pontuação residual (`"."`) ou estruturas aninhadas com todos os valores nulos (`{"a": null}`) **não** são consideradas vazias — o cálculo normal das métricas resolve esses casos.
-
-## Chave ausente = valor nulo
-
-Se a referência (professor) tem uma chave com valor nulo e o aluno não possui essa chave, ambos são tratados como equivalentes — o resultado é **1.0** (match perfeito).
-
-## Regras de comparação para campos vazios
-
-| Cenário | Resultado | Motivo |
-|---|---|---|
-| Ambos efetivamente vazios | **1.0** (P, R, F1 ou SIM) | Concordância: ambos indicam ausência de informação |
-| Apenas um efetivamente vazio | **0.0** (P, R, F1 ou SIM) | Discordância: um extraiu, outro não |
-| Nenhum vazio | Cálculo normal da métrica | Comparação padrão entre valores |
-
-## Aplicação uniforme
-
-Essas regras se aplicam **uniformemente** a todas as métricas:
-- BERTScore
-- Sentence-BERT (SBERT) — todos os tamanhos (pequeno, médio, grande)
-- ROUGE-L, ROUGE-1, ROUGE-2
-- Levenshtein
-
-## Camadas de proteção
-
-A verificação é feita em **duas camadas**:
-
-1. **Camada de comparação de campos** (`JsonAnalise.comparar()`): verifica os valores JSON originais antes da conversão para texto. Se ambos são efetivamente vazios, retorna 1.0 diretamente sem invocar a métrica.
-
-2. **Camada de métricas individuais** (`bscore()`, `sbert_score()`, ROUGE, Levenshtein): proteção defensiva sobre strings já convertidas. Se ambas as strings são vazias após `strip()`, retorna 1.0.
-
-## Diferença entre campo vazio e documento com erro
-
-- **Documento com erro**: a extração falhou (dict com chave `'erro'`). É tratado pela flag `ignorar_erro_extracao` no YAML — se `true`, o documento é excluído da comparação; se `false`, recebe métricas zeradas.
+- O arquivo `.env` fica na **raiz** do projeto (`llms/.env`); use `llms/.env_template` como modelo.
+  Ele é encontrado por busca ascendente a partir da pasta do YAML e do diretório atual, tanto pelo
+  treino quanto pelas CLIs `lbds-*`. Os valores do `.env` sobrescrevem variáveis já exportadas no ambiente.
 
 # Liger Kernel e Múltiplas GPUs (Device Map Auto)
 
@@ -202,14 +147,13 @@ O framework suporta tanto treinamento via adaptadores quantizados (QLoRA) quanto
 # 1. Cria e ativa o ambiente
 conda create -n luizbat02 python=3.12.11 -y
 conda activate luizbat02
-# 2. Força a âncora do PyTorch no CUDA 12.8
-pip install "torch==2.11.0" torchvision --index-url https://download.pytorch.org/whl/cu128
-# 3. Instala todo o resto 
-#(verifique o path)
-pip install -r /students/luiz.abatitucci/llms/src/requirements.txt
-# ou (verifique o path)
-pip install -r /mnt/d/wsl_dev/llms/src/requirements.txt
-# ou (verifique o path)
-pip install -r ./src/requirements.txt
+# 2. Força a âncora do PyTorch no CUDA 12.8 (o vllm==0.18.1 exige torch==2.10.0)
+pip install "torch==2.10.0" torchvision --index-url https://download.pytorch.org/whl/cu128
+pip install vllm==0.18.1 triton==3.6.0
+# 3. Instala todo o resto (a partir da raiz llms/)
+TMPDIR=/var/tmp pip install -r ./src/requirements.txt
+# 4. Pacote lb-ds (extração, comparação e avaliação): já vem do PyPI pelo requirements.txt.
+#    Opcional, para desenvolvimento local com o repositório irmão (DEPOIS dos requirements):
+pip install -e ../lb-ds
 
 ```

@@ -14,11 +14,10 @@ import json
 from typing import Optional
 
 # Importação de módulos do framework
-import util  # garante o PYTHONPATH correto
 from treinar_unsloth_util import YamlTreinamento
 from treinar_unsloth_dataset import DatasetTreinamento
 from treinar_unsloth_logging import get_logger, log_separador
-from util_print import print_cores
+from lbds.core.print_utils import print_cores
 
 logger = get_logger(__name__)
 

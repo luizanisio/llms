@@ -30,6 +30,9 @@ echo "Pasta    : $SCRIPT_DIR"
 echo "Base     : $BASE_DIR"
 echo "SRC      : $SRC_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==========================================="
@@ -204,7 +207,7 @@ for PROTOCOL in "${PROTOCOLS[@]}"; do
     echo "=> Arquivo de saída não encontrado. Iniciando extração..."
     echo "=> Início: $(date)"
 
-    if python "$SRC_DIR/util_vllm_batch.py" --config "$BASE_DIR/$CONFIG_FILE"; then
+    if python -m lbds extrair --config "$BASE_DIR/$CONFIG_FILE"; then
       echo "=> Extração concluída com sucesso: $(date)"
       EXTRACAO_OK=$((EXTRACAO_OK + 1))
     else

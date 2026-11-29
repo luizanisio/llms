@@ -56,16 +56,19 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
 # não roda o 03_compara_gold_full.yaml pois já fez a divisão de dificuldade e incorporou a divisão de treino/teste/validação
 #echo "1/9 - Executando 03_compara_gold_full.yaml..."
-#python "$SRC_DIR/comparar_extracoes.py" --config "$BASE_DIR/03_compara_gold_full.yaml"
+#python -m lbds comparar --config "$BASE_DIR/03_compara_gold_full.yaml"
 
 echo "Executando 06_compara_todos.yaml..."
-python "$SRC_DIR/comparar_extracoes.py" --config "$BASE_DIR/06_compara_todos.yaml"
+python -m lbds comparar --config "$BASE_DIR/06_compara_todos.yaml"
 
 echo "Executando 07_avaliar_ner.py (trilha NER-F1, variável primária)..."
 python "$BASE_DIR/07_avaliar_ner.py" --config "$BASE_DIR/07_avaliar_ner.yaml"

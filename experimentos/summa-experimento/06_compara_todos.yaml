@@ -16,7 +16,7 @@
 # NOTA: relatório de panorama — protocolos diferem em precisão (4b/16b), regime
 #   e orçamento; as leituras causais devem sair dos relatórios temáticos, onde
 #   os pares estão controlados.
-# Executar com: python ../../src/comparar_extracoes.py --config 06_compara_todos.yaml
+# Executar com: lbds-comparar --config 06_compara_todos.yaml
 
 # Para revisar as saídas antes da comparação:
 # python ../../src/treinar_revisar_saidas.py ./saida
@@ -365,7 +365,7 @@ campos_virtuais:
 # As duas camadas usam os mesmos recortes de `protocolos`.
 # Saída: compara/analises_comparacao_summa_todos/estatisticas/ e .../bayesiana/
 # Reexecutar só esta etapa (não refaz a comparação pesada):
-#   python ../../src/comparar_extracoes.py --config 06_compara_todos.yaml --estatisticas
+#   lbds-comparar --config 06_compara_todos.yaml --estatisticas
 # ==========================================================================
 
 estatistica:

@@ -1,11 +1,18 @@
-# python ../../src/treinar_unsloth.py --treinar treinar_puil_lora.yaml --reset
-
 # ==========================================================================
-# CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 1.5B (PUIL LoRA)
+# PUIL-MINI · puil_lora — QLoRA direto (≈ protocolo b, com r=8)
 # ==========================================================================
-# Ambiente: RTX 3060 (12Gb VRAM)
-# Modo: etapa única, LoRA-only, nbits=4 global
-# Objetivo: Treino LoRA padrão para a tarefa PUIL (Mini-experimento).
+# Valida   : carga 4 bits (NF4/bitsandbytes), adaptador LoRA, atenção eager (o framework evita
+#            SDPA com LoRA em bf16), recarga do melhor checkpoint e salvamento do adaptador.
+# Etapas   : 1 × LoRA 4b · divisao_puil.csv (80 treino / 10 validação)
+#            1 época · batch 1 × grad 8 · LR 2e-04 · seq 1024 · r=8, α=32 (padrão: sem bloco `lora:`)
+# Saída    : treinos_local/Qwen2.5-1.5B-Instruct(puil_lora) — só o adaptador
+#            → extração: 05_extracao_treino_puil_lora.yaml (base + LoRA no vLLM)
+# Esperado : eval_loss (best) = 2.500638 no checkpoint-00010 · ~3 min · ~2,6 GB reservados
+#            (07/09/2026, com peft 0.18.1 + TRL 1.0.0: 2.505615).
+# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 29/11/2026.
+# Obs.     : a seção `treinamento` traz padrões (épocas, LR, max_seq_length, batch); os campos
+#            de cada etapa em `curriculum.divisao` têm prioridade. Os valores acima são os efetivos.
+# Executar : python ../../src/treinar_unsloth.py --treinar 04_treinar_puil_lora.yaml --reset
 # ==========================================================================
 
 misc:
@@ -13,10 +20,12 @@ misc:
   - /students/luiz.abatitucci/llms/experimentos/puil-mini-experimento
   - /mnt/d/wsl_dev/llms/experimentos/puil-mini-experimento
   - /opt/app-root/src/luiz/llms/experimentos/puil-mini-experimento
+  - .                 # fallback: a pasta deste YAML (repositório clonado em outro caminho)
   pastas_modelos:
   - /students/luiz.abatitucci/models
   - /mnt/d/wsl_ollama/hf-models
   - /opt/app-root/src/luiz/llms/_models
+  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models)
 
 
 curriculum:
@@ -75,6 +84,8 @@ treinamento:
   warmup_steps: 5
   weight_decay: 0.01
   optim: adamw_8bit
+  loss_type: nll           # TRL 1.7 usa chunked_nll por padrão: com contexto curto (256) ele gasta mais VRAM
+                           # (cópias fp32 da lm_head) e estoura a RTX 3060 no Full FT. nll = comportamento do TRL 1.0.
   lr_scheduler_type: cosine
   seed: 3407
   nbits: 4

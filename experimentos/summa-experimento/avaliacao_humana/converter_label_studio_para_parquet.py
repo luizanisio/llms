@@ -4,7 +4,7 @@
 converter_label_studio_para_parquet.py
 ======================================
 Converte os arquivos de exportação do Label Studio (JSON) dos avaliadores humanos
-para o formato Parquet esperado pelo pipeline de análise e validação (`realizar_avaliacoes.py`).
+para o formato Parquet esperado pelo pipeline de análise e validação (`lbds-avaliar`).
 
 Para cada avaliador, gera:
   - `<destino>/saida_av_XX/saida_juiz_llm.parquet` (estrutura padrão de pastas)

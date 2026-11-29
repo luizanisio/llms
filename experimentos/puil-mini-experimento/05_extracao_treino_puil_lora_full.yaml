@@ -1,6 +1,12 @@
 # ==========================================================================
-# Configuração para extração com vLLM do modelo treinado (LoRA)
-# Executar com: python ../../src/util_vllm_batch.py --config 05_extracao_treino_puil_lora_full.yaml
+# PUIL-MINI · EXTRAÇÃO puil_lora_full — predições do modelo de 04_treinar_puil_lora_full.yaml
+# ==========================================================================
+# Modelo   : modelo completo treinos_local/...(puil_lora_full) (LoRA já mesclado)
+# Entrada  : dados/entrada_puil.csv (100 perguntas, de todas as divisões) + dados/prompt_puil.txt
+# Saída    : saidas/saida_puil_lora_full.parquet (texto livre) → 06_comparar_treinos.yaml
+# Motor    : vLLM em lote, temperatura 0.01. Itens já extraídos são pulados ao rodar de novo:
+#            após retreinar, apague (ou renomeie) o .parquet para refazer a extração.
+# Executar : lbds-extrair --config 05_extracao_treino_puil_lora_full.yaml
 # ==========================================================================
 
 # --- Miscelânea ---
@@ -17,6 +23,8 @@ misc:
     - /opt/app-root/src/luiz/llms/experimentos/puil-mini-experimento/treinos
     - /opt/app-root/src/luiz/llms/experimentos/puil-mini-experimento/treinos_local
     - /opt/app-root/src/luiz/llms/_models
+    - treinos_local     # fallback relativo à pasta do experimento (repositório clonado em outro caminho)
+    - ../../_models     # fallback: llms/_models (modelo base; ver README_MINI_EXPERIMENTO.md)
 
 # --- Modelo ---
 modelo:
@@ -30,6 +38,8 @@ vllm:
   tensor_parallel_size: 1
   dtype: "auto"
   enforce_eager: true
+  max_num_seqs: 16      # = geracao.batch_size. Com o padrão (256), o aquecimento do sampler do vLLM
+                        # pode estourar a folga de uma GPU de 12 GB compartilhada com o Windows (WSL).
 
 # --- Parâmetros de Geração ---
 geracao:

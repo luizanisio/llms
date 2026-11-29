@@ -22,7 +22,7 @@ Exemplo:
 
 import sys
 from util_prompt import Prompt, UtilLLM
-from util import UtilEnv
+from lbds.core.util import UtilEnv
 import os
 
 # Carrega as variáveis do arquivo .env se existirem
