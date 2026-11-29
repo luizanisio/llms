@@ -4,6 +4,24 @@ Este diretório contém os scripts e configurações para um mini experimento r�
 
 Esse projeto é muito simples e tem como objetivo principal **testar o ambiente e validar a corretude dos códigos de treinamento, extração e comparação**. Por ser pequeno, com uma janela de contexto de apenas 256 tokens, pode ser rodado em uma GPU de 12GB (sendo o maior limitador a etapa Full Fine-tuning, que fica no limite da RTX 3060).
 
+## ☁️ Rodar no Google Colab
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/experimentos/puil-mini-experimento/puil_mini_colab.ipynb)
+
+O notebook [`puil_mini_colab.ipynb`](puil_mini_colab.ipynb) executa os passos abaixo de ponta a ponta,
+com os mesmos YAMLs desta pasta:
+
+- clona o repositório e instala as versões fixadas do projeto;
+- baixa o modelo base;
+- treina os quatro testes;
+- extrai as respostas com vLLM;
+- compara as respostas com o gabarito;
+- mostra os resultados e gera um `.zip` para download.
+
+Requer GPU **L4 ou A100**; a T4 não tem bfloat16. O campo `VERSAO` do formulário escolhe a branch ou a
+tag a clonar. O mesmo notebook roda fora do Colab, num ambiente já preparado conforme
+[experimentos/README.md](../README.md): ele usa o repositório local e pula a instalação.
+
 ---
 
 ## 🚀 Roteiro de Replicação (Passo a Passo)

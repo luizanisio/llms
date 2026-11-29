@@ -1,7 +1,7 @@
 # `src2/` — scripts auxiliares e de experimentação
 
 Esta pasta reúne código **fora do pipeline principal**: protótipos, scripts de depuração,
-utilitários de ambiente para o cluster e experimentos com o Unsloth. Nada aqui é necessário para
+utilitários de ambiente para o cluster, experimentos com o Unsloth e notebooks didáticos de fine-tuning. Nada aqui é necessário para
 replicar os experimentos de `experimentos/`. O pipeline de treinamento, predição e avaliação está
 em [`src/`](../src/README.md).
 
@@ -34,10 +34,18 @@ Requerem `pip install unsloth`.
 | `teste_cuda.py` | Mostra as versões de PyTorch, Transformers e Unsloth e se a CUDA está disponível. |
 | `debug_dataset_format.py`, `debug_template.py` | Aplicam o chat template do Unsloth a uma conversa de exemplo e imprimem o texto formatado, para inspecionar a tokenização. |
 
-Há também um notebook independente de fine-tuning com Unsloth no Colab, útil para GPUs com menos
-memória: [`ntb_treinamento/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb`](../ntb_treinamento/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb).
-A primeira célula instala o Unsloth.
+## Notebooks de experimentação (`notebooks/`)
+
+Notebooks didáticos e independentes: fazem um fine-tuning simples célula a célula, sem usar o código
+de `src/`. Os dois baixam do GitHub o mesmo dataset de perguntas e respostas sobre o PUIL
+([`notebooks/puil_treinamento.txt`](notebooks/puil_treinamento.txt)) e comparam as respostas do modelo
+antes e depois do treino. Para rodar o pipeline real do projeto no Colab, use o notebook do
+[mini experimento PUIL](../experimentos/puil-mini-experimento/README_MINI_EXPERIMENTO.md).
+
+| Notebook | O que faz | Colab |
+|---|---|---|
+| [`Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb`](notebooks/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb) | Fine-tuning LoRA com HF Transformers + PEFT: escolha do modelo, chat template, treino com `Trainer` e testes antes e depois. | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/src2/notebooks/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb) |
+| [`Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb`](notebooks/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb) | O mesmo roteiro com Unsloth, que reduz o uso de memória e permite treinar em GPUs menores. A primeira célula instala o Unsloth. | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/src2/notebooks/Passo_a_Passo_Unsloth_LLM_Fine_Tuning_2025.ipynb) |
 
 ## Outros
 

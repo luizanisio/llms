@@ -13,12 +13,24 @@ Os scripts principais de execução estão organizados na pasta `src/`:
 - **Avaliação (`treinar_avaliar.py`)**: Gera estatísticas de tokens, valida arquivos divisões e orquestra execuções de validação pontuais e em lote de inferência. 👉 **[Ler Documentação Completa](./src/treinar.md)**.
 - **Predição (`treinar_realizar_predicoes.py`)**: Motor unificado de inferência com CLI desacoplado, com suporte a HuggingFace Transformers, vLLM e API do Ollama.
 - **Extração, Comparação e Avaliação (pacote [`lb-ds`](https://github.com/luizanisio/lb-ds))**: extração em lote (`lbds-extrair`), comparação de extrações contra um gabarito com ROUGE, BERTScore, SBERT e Levenshtein, estatística frequentista e bayesiana e geração de divisões de treino por dificuldade (`lbds-comparar`), e validação de juízes LLM contra avaliadores humanos (`lbds-avaliar`). O código anterior à separação está na tag `pre-lbds`.
-- **Scripts auxiliares e de experimentação (`src2/`)**: jobs de verificação do ambiente no cluster, experimentos com Unsloth e protótipos, fora do pipeline principal. 👉 **[Ver `src2/README.md`](./src2/README.md)**.
+- **Scripts auxiliares e de experimentação (`src2/`)**: jobs de verificação do ambiente no cluster, experimentos com Unsloth, notebooks didáticos de fine-tuning e protótipos, fora do pipeline principal. 👉 **[Ver `src2/README.md`](./src2/README.md)**.
 
 ## 🚀 Guias e Planejamentos (Para Pesquisadores e Desenvolvedores)
 
 - 📝 **[Limitações conhecidas e roadmap](./src/treinar.md)**: as seções *Limitações Técnicas Operacionais Conhecidas* e *Próximas Funcionalidades / Roadmap* de `src/treinar.md` descrevem como estender o código, os comportamentos anormais conhecidos dos motores integrados (e.g. exceções em Tensor Parallelism Multi-GPU com vLLM) e os próximos desenvolvimentos pretendidos.
 - 🔬 **[Replicação dos experimentos](./experimentos/README.md)**: ambiente, passo a passo e desenho dos protocolos.
+
+---
+
+## 🧪 Experimente no Colab: mini experimento PUIL
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/experimentos/puil-mini-experimento/puil_mini_colab.ipynb)
+
+O notebook clona este repositório e roda o mini experimento de ponta a ponta com o código real do
+projeto: quatro treinos curtos do Qwen2.5-1.5B-Instruct (Full FT, QLoRA, transições LoRA ↔ Full e
+fusão do curriculum learning), a extração das respostas com vLLM e a comparação com o gabarito pelo
+pacote `lb-ds`. Requer GPU **L4 ou A100** no Colab e leva de 30 a 45 minutos. Detalhes em
+[`README_MINI_EXPERIMENTO.md`](./experimentos/puil-mini-experimento/README_MINI_EXPERIMENTO.md).
 
 ---
 
@@ -67,12 +79,6 @@ python src/teste_ambiente.py
 O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exibe dicas de instalação para o que estiver faltando.
 
 ---
-
-## 🛠️ Instalação Básica e Guias de Referência em Notebooks (Colab)
-
-- Notebook com exemplo de treinamento: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main//ntb_treinamento/Passo_a_Passo_LLM_Fine_Tuning_2025.ipynb)
-
-> 💡 Escolha o modelo de acordo com sua GPU no colab. A A100 é sempre a melhor escolha. A L4 dá para treinar modelos pequenos.<br>
 
 ## Extração, comparação e avaliação (pacote `lb-ds`)
 Os utilitários de extração em lote, comparação de extrações e validação de juízes LLM foram

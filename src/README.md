@@ -63,7 +63,7 @@ Removidos: `util_bertscore_service.py` (sem uso) e `util/get_git.py` (substituí
 ### Componentes Secundários (`src2/`)
 
 Scripts auxiliares e de experimentação fora do pipeline principal (jobs de ambiente do cluster,
-experimentos com Unsloth, protótipos). Veja [`src2/README.md`](../src2/README.md).
+experimentos com Unsloth, notebooks didáticos, protótipos). Veja [`src2/README.md`](../src2/README.md).
 
 Os testes das utilidades de comparação/avaliação migraram para `lb-ds/tests/`.
 
