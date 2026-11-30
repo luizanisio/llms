@@ -250,7 +250,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 - Documentação: `docs/treinamento.md`, `docs/treinamento_unfreeze_fusao.md`, `docs/treinamento_ollama.md`, índice em `docs/README.md` e README do pacote.
 
 ### Fase 2 (30/11/2026, parcial)
-- Paridade na RTX 3060 com `lbds-treinar`/`lbds-predizer` (`_paridade_lbds_treino/` ao lado do baseline; scripts `paridade_fase2.sh` e `comparar_paridade.py` na pasta do baseline):
+- Paridade na RTX 3060 com `lbds-treinar`/`lbds-predizer` (saídas em `_paridade_lbds_treino/`, apagada depois da conclusão; os scripts `paridade_fase2.sh`, `paridade_predicao.sh`, `comparar_paridade.py` e `comparar_predicao.py` ficaram na pasta do baseline):
   - `--datasets` (summa d21, pubmed d18, semclinbr d12, puil lora_etapas): relatório e console idênticos ao baseline.
   - `--info`: idêntico, exceto as leituras de CPU/RAM do momento. `--graficos`: PNGs com o mesmo md5.
   - Treinos: `full` e `lora_full` com `eval_loss` idêntico ao baseline em todas as avaliações; `lora_etapas` a 0.008 (r1) e 0.002 (r2); `lora` a 0.013 (r1) e 0.009 (r2). Nas três execuções do `lora` (r1, r2, lb-ds) a amplitude do melhor `eval_loss` é 0.0127, então para os testes em 4 bits a tolerância de 0.01 contra uma única rodada é apertada; sugestão: 0.02.
