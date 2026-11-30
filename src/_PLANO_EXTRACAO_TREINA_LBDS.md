@@ -42,17 +42,18 @@
 | `treinar_util.py` | 1.835 | `lbds/treinamento/config.py` | `YamlTreinamento`, validação interativa, cálculo de batch/tokens, `calcular_rouge_l` |
 | `util_tiktoken.py` | 274 | `lbds/core/tiktoken_utils.py` *(ou `lbds/treinamento/tiktoken_utils.py`)* | Contagem de tokens (opcional; hoje importado apenas em `treinar_report.py:128`) |
 
-### 2.2 Utilitários de fronteira (requerem decisão explícita)
+### 2.2 Utilitários de fronteira (decididos, ver Seção 7)
 
-| Arquivo (`llms/src/`) | Linhas | Diagnóstico | Recomendação |
+| Arquivo (`llms/src/`) | Linhas | Diagnóstico | Decisão |
 |---|---:|---|---|
-| `treinar_revisar_saidas.py` | 581 | **Não depende de treino:** revisa `.parquet` gerados por `lbds-extrair` usando apenas `pandas` e `lbds.core.print_utils`. Citado nos comentários de `06_compara_todos.yaml`. | Mover para `lbds/extracao/revisar_saidas.py` e expor como `lbds-revisar` (ou `lbds-extrair --revisar`). |
-| `treinar_consolidar_graficos.py` | 191 | Coleta PNGs de `NomeModelo(<protocolo>)/treinamento/` e opcionalmente chama `treinar.py --graficos` via subprocesso. Depende da convenção `(<protocolo>)` nos nomes de pastas. | **Opção A (recomendada):** manter em `llms/experimentos/` (atualizando a chamada interna para `python -m lbds treinar ...`). **Opção B:** incorporar ao `lb-ds` como subcomando/flag `lbds-treinar --consolidar-graficos`. |
+| `treinar_revisar_saidas.py` | 581 | **Não depende de treino:** revisa `.parquet` gerados por `lbds-extrair` usando apenas `pandas` e `lbds.core.print_utils`. Citado nos comentários de `06_compara_todos.yaml`. | Mover para `lbds/extracao/revisar_saidas.py` e expor como `lbds-extrair --revisar CAMINHO` (pasta ou `.parquet`; `--detalhes` mantém o `-d` atual). Não exige YAML e não colide com as flags atuais do `lbds-extrair` (`--config`/posicional, `--init`, `--prompt`, `--view`, `--env`, `--version`). |
+| `treinar_consolidar_graficos.py` | 191 | Coleta PNGs de `NomeModelo(<protocolo>)/treinamento/` e opcionalmente chama `treinar.py --graficos` via subprocesso. Depende da convenção `(<protocolo>)` nos nomes de pastas, mas hoje **pula em silêncio** as subpastas fora dela, e dois treinos com o mesmo protocolo geram o mesmo nome em `graficos/` (um sobrescreve o outro). | Incorporar ao `lb-ds` como `lbds-treinar --consolidar-graficos` (`lbds/treinamento/consolidar_graficos.py`), conferindo a convenção antes de copiar: uma subpasta com `treinamento/` sem `(<protocolo>)` no fim do nome, ou um protocolo repetido entre subpastas, encerra com erro listando as pastas, sem copiar nada. Subpastas sem `treinamento/` (como a própria `graficos/`) continuam ignoradas. |
+| `teste_ambiente.py` | 285 | Verifica o ambiente GPU completo do projeto: CUDA/GPU, Flash Attention, pilha de treino (`torch`, `transformers`, `accelerate`, `bitsandbytes`, `trl`, `peft`, `datasets`), otimizadores de VRAM, inferência, `lb-ds`, métricas, utilitários e chaves de API, e indica `src/requirements.txt` para instalar o que faltar. É o verificador citado em `README.md` e `experimentos/README.md`. O `lbds-ambiente` atual cobre só o pacote, `torch`/CUDA e as variáveis de ambiente; a extensão prevista na Seção 4.1 é justamente a parte de treino deste script. | Usar como referência para estender o `lbds-ambiente` (Fase 1) e removê-lo do `llms` na Fase 3, trocando as referências por `lbds-ambiente`. |
 
 ### 2.3 Arquivos que permanecem no `llms`
 
 - **`src/util_ckan.py` e `src/util_ckan.md`:** coletor específico do Portal de Dados Abertos do STJ (análogo a `util_pubmed.py` e `util_semclinbr.py`). Pode permanecer em `src/` ou migrar para `experimentos/summa-experimento/` para simetria entre os três corpora.
-- **`src2/` inteira:** scripts legados/diagnósticos (`teste_ambiente.py`, `teste_cuda.py`, `treinar_gemma3.py`, `exportar_gguf.py`, `util_agentes.py`, `util_prompt.py`, `debug_*.py`, `inst_deps_treina.py`, `util_ckan_teste.py`).
+- **`src2/` inteira:** scripts legados/diagnósticos (`teste_cuda.py`, `treinar_gemma3.py`, `exportar_gguf.py`, `util_agentes.py`, `util_prompt.py`, `debug_*.py`, `inst_deps_treina.py`, `util_ckan_teste.py`).
 - **`src/requirements*.txt` e `experimentos/freeze_*.txt`:** definição congelada do ambiente GPU da dissertação, passando a fixar `lb-ds==0.2.0`.
 - **Scripts e configs específicos dos experimentos:** `experimentos/*/04_treinar_*.yaml`, `job_*.sh`, `gerar_divisao_blocos_d18.py`, `tabela_experimentos.py`, `07_avaliacao_llm.py`, `07_avaliar_ner.py`, `08_baseline_clinicalnerpt.py`, `ntb_estatistica/`.
 
@@ -80,9 +81,10 @@ Por outro lado, a auditoria das flags mostra **zero colisão** entre `treinar.py
 - **Opção 1 — Duas CLIs explícitas (espelha a separação atual, sem colisão):**
   - `lbds-treinar` / `python -m lbds treinar` → treino, dry-run, reset, dicas, gráficos, validação/exemplo de YAML.
   - `lbds-predizer` *(ou `lbds-modelo`)* / `python -m lbds predizer` → `--info`, `--stats`, `--predict*`, `--modelo N`, `--merge`.
-  - `lbds-revisar` / `python -m lbds revisar` → revisão de `.parquet` de extração (`treinar_revisar_saidas.py`).
 - **Opção 2 — CLI unificada em `lbds-treinar`:**
-  - Todas as flags de treino, avaliação do modelo treinado, predição e merge sob um único `lbds-treinar` (`python -m lbds treinar`), mantendo o mapa mental do pacote com exatamente **4 CLIs principais** (`lbds-extrair`, `lbds-comparar`, `lbds-treinar`, `lbds-avaliar`) + `lbds-ambiente` (+ `lbds-revisar` opcional).
+  - Todas as flags de treino, avaliação do modelo treinado, predição e merge sob um único `lbds-treinar` (`python -m lbds treinar`), mantendo o mapa mental do pacote com exatamente **4 CLIs principais** (`lbds-extrair`, `lbds-comparar`, `lbds-treinar`, `lbds-avaliar`) + `lbds-ambiente`.
+
+> **Já decidido para as duas opções (Seção 2.2):** a revisão de saídas fica em `lbds-extrair --revisar` e a consolidação de gráficos em `lbds-treinar --consolidar-graficos`; nenhuma das duas cria uma CLI nova.
 
 > **Padronização de argumentos:** aceitar o YAML tanto de forma **posicional** (`lbds-treinar 04_treinar_d1.yaml --treinar`) quanto via **`--config`** (`lbds-treinar --config 04_treinar_d1.yaml --treinar`), mantendo simetria com `lbds-extrair` e `lbds-comparar` e compatibilidade com os `job_treinar_*.sh`.
 
@@ -126,8 +128,9 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - Remover `sys.path.insert(0, _SRC_DIR)` em `treinar_realizar_predicoes.py:51-53` e `treinar_revisar_saidas.py:27-29`.
 3. **Cache offline em `util_tiktoken.py`:**
    - `util_tiktoken.py:70-79` procura `tiktoken_cache` relativo a `__file__`. Alterar para respeitar `TIKTOKEN_CACHE_DIR` (se já definido), fallback para `./tiktoken_cache` ou cache padrão do `tiktoken`, sem depender de escrita/leitura dentro de `site-packages`.
-4. **Subprocesso em `treinar_consolidar_graficos.py`:**
+4. **`treinar_consolidar_graficos.py` → `lbds-treinar --consolidar-graficos`:**
    - Linha 96 procura `Path(__file__).resolve().parent / "treinar.py"`. Trocar para `[sys.executable, "-m", "lbds", "treinar", str(yaml_path), "--graficos"]` (ou chamada direta a `gerar_graficos_estatisticos`).
+   - Trocar os `continue` de `listar_pngs()` (subpasta sem `(<protocolo>)`) pela validação da Seção 2.2: coletar todas as violações (sem protocolo e protocolo repetido) e lançar um único erro com a lista, antes de copiar qualquer arquivo.
 5. **Versionamento registrado nos artefatos de treino:**
    - Registrar `lbds.versao_completa()` no `RESUMO_TREINO.md` (`report.py`) e no log inicial do treino, mantendo rastreabilidade equivalente à dos relatórios de comparação e dos `job_*.sh`.
 6. **Dependências circulares entre módulos:**
@@ -142,7 +145,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 ## 6. Roteiro de Execução em Fases
 
 ### Fase 0 — Congelamento e Baseline de Paridade (no `llms`)
-1. Commitar no `llms` o estado atual já revisado (pós-rename `treinar_unsloth*.py` → `treinar*.py` e extração `0.1.0` do `lb-ds`).
+1. Commitar no `llms` o estado atual já revisado (pós-rename `treinar_unsloth*.py` → `treinar*.py`, com o `lb-ds` `0.1.1` fixado nos requirements).
 2. Criar tag de congelamento no `llms` (ex.: `pre-lbds-treino`) para preservar 100% da rastreabilidade do código que executou os experimentos originais.
 3. Salvar baseline local (em pasta temporária fora do git) com o código atual de `src/`:
    - Saída de `python ../../src/treinar.py --datasets` em 1 YAML de cada experimento (`summa`, `pubmed`, `semclinbr`, `puil`).
@@ -151,11 +154,11 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - Registro do `eval_loss` de referência do `puil-mini-experimento` (`04_treinar_puil_full.yaml`, já validado em 29/11/2026).
 
 ### Fase 1 — Incorporação no Repositório `lb-ds` (branch `feat/treinamento`)
-1. Criar a estrutura `lbds/treinamento/` (com `__init__.py` leve) e copiar os módulos mapeados na Seção 2.1 (+ `util_tiktoken.py` e `treinar_revisar_saidas.py`).
+1. Criar a estrutura `lbds/treinamento/` (com `__init__.py` leve) e copiar os módulos mapeados na Seção 2.1 (+ `util_tiktoken.py`, `treinar_revisar_saidas.py` em `lbds/extracao/` e `treinar_consolidar_graficos.py`, conforme a Seção 2.2).
 2. Reescrever todos os imports internos `treinar_*` / `util_tiktoken` para o namespace `lbds.*`.
 3. Separar `cli.py`, aplicar *lazy imports* (Seção 4.2) e corrigir os pontos técnicos da Seção 5 (`.env`, `sys.path`, `tiktoken_cache`, patch TRL/Liger, registro de versão).
 4. Registrar os entry points no `pyproject.toml` e os subcomandos em `lbds/__main__.py`.
-5. Adicionar o extra `[treino]` no `pyproject.toml` e expandir `lbds-ambiente` para checar o perfil de treino.
+5. Adicionar o extra `[treino]` no `pyproject.toml` e expandir `lbds-ambiente` para checar o perfil de treino, tomando `llms/src/teste_ambiente.py` como referência (Seção 2.2).
 6. Migrar e atualizar a documentação (`docs/treinamento*.md` e `README.md` do `lb-ds`).
 
 ### Fase 2 — Testes e Verificação de Paridade
@@ -164,14 +167,15 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - Teste de mensagem amigável quando `--treinar` é chamado sem o stack de treino instalado.
    - Testes unitários de `YamlTreinamento` (validação, `grad_batch_size`, `dataset_filtro`, whitelist `_CHAVES_ETAPA_VALIDAS`, `--dicas`, criação de exemplo).
    - Testes unitários de `DatasetTreinamento` (carga de `divisao_*.csv`, `carregar_divisao_completa`, `verificar_eval_global_necessario`, migração de nomes antigos de colunas).
-   - Testes unitários de `fusao.py` (cortes de etapa, spans, curva de gating de LR), `pipeline.py`, `historico.py`, `report.py`, `graficos.py`, `to_ollama.py` e `revisar_saidas.py`.
+   - Testes unitários de `fusao.py` (cortes de etapa, spans, curva de gating de LR), `pipeline.py`, `historico.py`, `report.py`, `graficos.py`, `to_ollama.py` e `revisar_saidas.py` (via `lbds-extrair --revisar`).
+   - Testes de `consolidar_graficos.py`: erro ao encontrar subpasta com `treinamento/` sem `(<protocolo>)` e ao repetir protocolo (sem copiar nada), e pasta `graficos/` ignorada.
 2. **Validação de paridade na GPU local (RTX 3060, `pip install -e ../lb-ds`):**
    - Comparar linha a linha as saídas de `--datasets`, `--info` e `--graficos` contra o baseline da Fase 0.
    - Rodar `puil-mini-experimento` (`full`, `lora`, `lora_full`, `lora_etapas`) via `lbds-treinar` e confirmar `eval_loss` equivalente ao baseline e estrutura de artefatos idêntica (`RESUMO_TREINO.md`, `training_metrics.jsonl`, gráficos).
    - Rodar predição (`--predict`) e merge (`--merge`) no modelo PUIL para validar `avaliar.py`, `export.py` e `predicoes.py` (HF e vLLM).
 
 ### Fase 3 — Atualização do Repositório `llms`
-1. Remover de `llms/src/` os módulos migrados (`treinar*.py`, `util_tiktoken.py`, `treinar*.md`), mantendo `util_ckan.py`, `util_ckan.md`, `requirements*.txt`, `README.md`, `README_lb-ds.md` e `src2/`.
+1. Remover de `llms/src/` os módulos migrados (`treinar*.py`, `util_tiktoken.py`, `treinar*.md`), mantendo `util_ckan.py`, `util_ckan.md`, `requirements*.txt`, `README.md`, `README_lb-ds.md` e `src2/`. Remover também o `teste_ambiente.py`, já coberto pelo `lbds-ambiente` estendido na Fase 1.
 2. Atualizar os **19 scripts shell de treinamento** para o padrão já adotado em `job_compara_*.sh` (checagem `python -c "import lbds"`, log de `lbds.versao_completa()` e execução via `python -m lbds treinar --treinar "$BASE_DIR/$CONFIG"`):
    - `experimentos/pubmed-experimento/`: `job_treinar.sh`, `job_treinar_bc.sh`, `job_treinar_bs_d910.sh`, `job_treinar_d0509.sh`, `job_treinar_d1015.sh`, `job_treinar_d1618.sh`, `job_treinar_d1920.sh`, `job_treinar_d1ab.sh`, `job_treinar_d_mini.sh`
    - `experimentos/semclinbr-experimento/`: `job_treinar_b_d12.sh`, `job_treinar_d13_d25.sh`, `treinar_tudo.sh`
@@ -180,10 +184,16 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - `experimentos/summa_qualifica/`: `treinar.sh`, `treinar7.sh`, `treinar_avaliar.sh`
 3. Atualizar o único script Python em `experimentos/` que importa diretamente de `src/treinar_*`:
    - `experimentos/summa_qualifica/print_dataset.py` (`from treinar_util import ...` → `from lbds.treinamento.config import ...`).
-4. Atualizar comentários de execução nos cabeçalhos de `04_treinar_*.yaml` (`# Executar com: lbds-treinar --treinar ...`) e `06_compara_*.yaml` (`lbds-revisar ./saida`).
-5. Atualizar toda a documentação do `llms`:
+4. Atualizar os comandos citados em comentários e páginas de apoio:
+   - cabeçalhos de `04_treinar_*.yaml` (`# Executar com: lbds-treinar --treinar ...`);
+   - cabeçalhos de `06_compara_todos.yaml` (`python ../../src/treinar_revisar_saidas.py ./saida` → `lbds-extrair --revisar ./saida`);
+   - `treinos/graficos.md` (summa, pubmed, semclinbr) e `experimentos/README_PASSO_A_PASSO.md` (`python ../../src/treinar_consolidar_graficos.py` → `lbds-treinar --consolidar-graficos`).
+5. Atualizar o notebook `experimentos/puil-mini-experimento/puil_mini_colab.ipynb`: `python src/teste_ambiente.py` → `lbds-ambiente` e `python ../../src/treinar.py` → `lbds-treinar`.
+6. Trocar `python .../src/teste_ambiente.py` por `lbds-ambiente` em `src2/_job_cuda_teste.sh`, `src2/_job_cuda_flash.sh` e na descrição deles em `src2/README.md`.
+7. Atualizar toda a documentação do `llms`:
    - `README.md`, `src/README.md`, `src/README_lb-ds.md` (incluindo tabela de verificação de paridade do treinamento)
    - `experimentos/README.md`, `experimentos/README_PASSO_A_PASSO.md`, `experimentos/INFORMACOES_TREINAMENTO.md` e os READMEs de cada experimento.
+   - Em `README.md` e `experimentos/README.md`, a verificação do ambiente passa de `python src/teste_ambiente.py` para `lbds-ambiente`.
 
 ### Fase 4 — Release `0.2.0` e Empacotamento Final para Dissertação / Artigo
 1. Atualizar versão do `lb-ds` para `0.2.0`, revisar `CHANGELOG.md`, construir sdist/wheel e publicar no PyPI + tag `v0.2.0` + GitHub Release.
@@ -193,15 +203,16 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 
 ---
 
-## 7. Decisões em Aberto (Fechar antes da Fase 1)
+## 7. Decisões (fechar as pendentes antes da Fase 1)
 
-| # | Decisão | Opções | Recomendação |
+| # | Decisão | Opções | Situação |
 |---|---|---|---|
-| 1 | **CLI de `treinar_avaliar.py`** | **(A)** Unificar tudo em `lbds-treinar` (zero conflito de flags) vs. **(B)** Criar `lbds-predizer` / `lbds-modelo` separado | Avaliar preferência ergonômica: **(A)** reduz para 4 CLIs principais; **(B)** mantém a separação treino × pós-treino já familiar. |
-| 2 | **`treinar_revisar_saidas.py`** | **(A)** `lbds-revisar` (módulo `lbds.extracao.revisar_saidas`) vs. **(B)** `lbds-extrair --revisar` | **(A)** `lbds-revisar` é direto e autodescritivo. |
-| 3 | **`treinar_consolidar_graficos.py`** | **(A)** Manter em `llms/experimentos/` vs. **(B)** Incluir em `lbds-treinar --consolidar-graficos` | **(A)** Manter no `llms` se quiser evitar acoplar o `lb-ds` à convenção de nomes `(<protocolo>)`. |
-| 4 | **`util_ckan.py`** | **(A)** Manter em `llms/src/` vs. **(B)** Mover para `llms/experimentos/summa-experimento/` | **(B)** dá simetria com `util_pubmed.py` e `util_semclinbr.py` (atualizando `analise_ckan.py` e `src2/util_ckan_teste.py`). |
-| 5 | **Remoção de `familia` / `familia_modelo`** | Fazer na mesma release `0.2.0` (em commit separado) ou em release anterior `0.1.1` | Mesmo ciclo `0.2.0`, em commit separado e com teste unitário garantindo ordem das colunas em `json_divisoes.py`. |
+| 1 | **CLI de `treinar_avaliar.py`** | **(A)** Unificar tudo em `lbds-treinar` (zero conflito de flags) vs. **(B)** Criar `lbds-predizer` / `lbds-modelo` separado | **Pendente.** **(A)** reduz para 4 CLIs principais; **(B)** mantém a separação treino × pós-treino já familiar. |
+| 2 | **`treinar_revisar_saidas.py`** | **(A)** `lbds-revisar` vs. **(B)** `lbds-extrair --revisar` | ✅ **(B)** `lbds-extrair --revisar` (módulo `lbds.extracao.revisar_saidas`). |
+| 3 | **`treinar_consolidar_graficos.py`** | **(A)** Manter em `llms/experimentos/` vs. **(B)** Incluir em `lbds-treinar --consolidar-graficos` | ✅ **(B)**, adotando `NomeModelo(<protocolo>)` como convenção do pacote: conferida antes de copiar e com erro quando não for seguida (Seção 2.2). |
+| 4 | **`util_ckan.py`** | **(A)** Manter em `llms/src/` vs. **(B)** Mover para `llms/experimentos/summa-experimento/` | **Pendente.** **(B)** dá simetria com `util_pubmed.py` e `util_semclinbr.py` (atualizando `analise_ckan.py` e `src2/util_ckan_teste.py`). |
+| 5 | **Remoção de `familia` / `familia_modelo`** | Release `0.2.0` | ✅ Release `0.2.0`, em commit separado e com teste unitário garantindo a ordem das colunas em `json_divisoes.py`. |
+| 6 | **`teste_ambiente.py`** | **(A)** Substituir por `lbds-ambiente` estendido com o perfil de treino vs. **(B)** Manter em `llms/src/` | ✅ **(A)**: evita dois verificadores de ambiente com listas de pacotes que divergem com o tempo. |
 
 ---
 
@@ -211,5 +222,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 - [ ] `pip install lb-ds` em ambiente sem GPU/PyTorch instala sem puxar `torch`/`transformers`/`trl` e passa toda a suite de testes CPU-only (`pytest`).
 - [ ] `lbds-treinar --datasets`, `--info` e `--graficos` reproduzem o baseline da Fase 0 nos YAMLs dos experimentos.
 - [ ] Treino completo do `puil-mini-experimento` via `lbds-treinar` reproduz o `eval_loss` de referência e passa em `--predict` e `--merge`.
-- [ ] Todos os `job_treinar_*.sh`, YAMLs e READMEs do `llms` atualizados e sem referências quebradas a `src/treinar*.py`.
+- [ ] `lbds-extrair --revisar` e `lbds-treinar --consolidar-graficos` reproduzem a saída dos scripts atuais, e a consolidação encerra com erro quando a convenção `(<protocolo>)` não é seguida.
+- [ ] `lbds-ambiente` cobre o perfil de treino do `teste_ambiente.py`.
+- [ ] Todos os `job_treinar_*.sh`, YAMLs, notebooks e READMEs do `llms` atualizados e sem referências quebradas a `src/treinar*.py` e `src/teste_ambiente.py`.
 - [ ] `lb-ds==0.2.0` publicado no PyPI, fixado em `llms/src/requirements.txt` e validado em ambiente limpo.
