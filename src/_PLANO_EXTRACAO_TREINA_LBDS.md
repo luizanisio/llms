@@ -214,7 +214,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 | 2 | **`treinar_revisar_saidas.py`** | **(A)** `lbds-revisar` vs. **(B)** `lbds-extrair --revisar` | ✅ **(B)** `lbds-extrair --revisar` (módulo `lbds.extracao.revisar_saidas`). |
 | 3 | **`treinar_consolidar_graficos.py`** | **(A)** Manter em `llms/experimentos/` vs. **(B)** Incluir em `lbds-treinar --consolidar-graficos` | ✅ **(B)**, adotando `NomeModelo(<protocolo>)` como convenção do pacote: conferida antes de copiar e com erro quando não for seguida (Seção 2.2). |
 | 4 | **`util_ckan.py`** | **(A)** Manter em `llms/src/` vs. **(B)** Mover para `llms/experimentos/summa-experimento/` | ✅ **(A)** Manter em `llms/src/`. |
-| 5 | **Remoção de `familia` / `familia_modelo`** | Release `0.2.0` | ✅ Release `0.2.0`, em commit separado e com teste unitário garantindo a ordem das colunas em `json_divisoes.py`. |
+| 5 | **Remoção de `familia` / `familia_modelo`** | Release `0.2.0` | ✅ Já estava feita antes da 0.1.0 (commit `53bee45` do lb-ds), com o teste `test_colunas_de_chaves_e_tokens_logo_apos_nome_modelo` garantindo a ordem das colunas. Só os CSVs de saída antigos em `lb-ds/exemplos/*/compara/` ainda têm a coluna. |
 | 6 | **`teste_ambiente.py`** | **(A)** Substituir por `lbds-ambiente` estendido com o perfil de treino vs. **(B)** Manter em `llms/src/` | ✅ **(A)**: evita dois verificadores de ambiente com listas de pacotes que divergem com o tempo. |
 
 ---
@@ -275,4 +275,11 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 - Documentação: `README.md`, `src/README.md` (tabela de módulos movidos com o treino), `src/README_lb-ds.md` (comandos antigos → novos, verificação da migração do treino, diferenças, servidores), `experimentos/README.md`, `README_PASSO_A_PASSO.md`, `INFORMACOES_TREINAMENTO.md`, `README_filtros.md`, READMEs do pubmed e do puil, `semclinbr-experimento/04_treinar__resumo.md`, `.env_template` e comentários de `tabela_experimentos.py` e dos `requirements*.txt`.
 - Teste no puil: `python -m lbds treinar --datasets 04_treinar_puil_lora_etapas.yaml` (forma usada pelos jobs) gera o relatório e registra a versão do lb-ds.
 - Pendente para a Fase 4: os requirements ainda fixam `lb-ds==0.1.1`, que não tem `lbds-treinar`. Até a 0.2.0, ambientes instalados pelos requirements (servidor, Colab) precisam do lb-ds da branch `feat/treinamento`.
+
+### Fase 4 (30/11/2026, preparação do passo 1 na branch `feat/treinamento` do lb-ds, sem push)
+- `d13bee6` corrige os offsets acumulados na retomada após falha ou queda de etapa (`lb-ds/TODO_CORRECAO_RETOMADA.md`): além do `marcar_falha()`, o `iniciar_etapa()` também regravava o estado sem os offsets. Testes novos falham no código anterior; o puil `lora_full` retreinado repete os 28 `eval_loss` e os acumulados da paridade.
+- `37e0ce0` prepara a v0.2.0: versão, `CHANGELOG.md` (0.1.0, 0.1.1 e 0.2.0), `CITATION.cff`, descrição e palavras-chave com o treinamento, `MANIFEST.in` com os `.jsonl` dos testes.
+- Decisão 5 (`familia`): nada a fazer (ver a Seção 7).
+- Build local (`python -m build`, sem upload): wheel com os 23 módulos de `lbds/treinamento/`, `revisar_saidas` e os 7 entry points; metadados 0.2.0 com o extra `[treino]`; sdist com `CHANGELOG.md`, docs e dados de teste. Suíte completa: 360 testes passando (sem `bert`).
+- Falta (usuário): merge da `feat/treinamento` na `main` do lb-ds, push, tag `v0.2.0`, publicação no PyPI e GitHub Release; depois os passos 2 a 4.
 
