@@ -7,9 +7,8 @@
 #            1 época · batch 1 × grad 8 · LR 5e-06 · seq 256
 # Saída    : treinos_local/Qwen2.5-0.5B-Instruct(puil_full) — modelo completo
 #            → extração: 05_extracao_treino_puil_full.yaml
-# Esperado : eval_loss (best) = 3.131608 no checkpoint-00010 · ~7 min · ~12 GB reservados
-#            (no limite da GPU: exige loss_type: nll). Igual ao treino de 05/07 com TRL 1.0.0.
-# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 29/11/2026.
+# Esperado : eval_loss (best) = 3.568324 no checkpoint-00010 · ~5 min · pico de ~4,5 GB reservados
+# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 30/11/2026.
 # Obs.     : a seção `treinamento` traz padrões (épocas, LR, max_seq_length, batch); os campos
 #            de cada etapa em `curriculum.divisao` têm prioridade. Os valores acima são os efetivos.
 # Executar : python ../../src/treinar.py --treinar 04_treinar_puil_full.yaml --reset

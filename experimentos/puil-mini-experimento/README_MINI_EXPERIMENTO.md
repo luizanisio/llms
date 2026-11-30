@@ -2,7 +2,7 @@
 
 Este diretório contém os scripts e configurações para um mini experimento rápido com modelos locais treinados ou base (como o Qwen2.5) para analisar extrações e respostas abertas no contexto jurídico (Classe Processual PUIL).
 
-Esse projeto é muito simples e tem como objetivo principal **testar o ambiente e validar a corretude dos códigos de treinamento, extração e comparação**. Por ser pequeno, com uma janela de contexto de apenas 256 tokens, pode ser rodado em uma GPU de 12GB (sendo o maior limitador a etapa Full Fine-tuning, que fica no limite da RTX 3060).
+Esse projeto é muito simples e tem como objetivo principal **testar o ambiente e validar a corretude dos códigos de treinamento, extração e comparação**. Usa o `Qwen2.5-0.5B-Instruct` com uma janela de contexto de apenas 256 tokens e roda inteiro numa GPU de 12 GB como a RTX 3060.
 
 ## ☁️ Rodar no Google Colab
 
@@ -52,12 +52,12 @@ referência.
 
 | Teste (`04_treinar_puil_…`) | Análogo ao protocolo | O que valida | eval_loss (best) de referência |
 | :-- | :-- | :-- | :-- |
-| `full` | **c** (Full FT direto) | Full FT 16b, fallback SDPA, salvamento do modelo completo | 3.131608 |
-| `lora` | **b** (QLoRA direto, r=8) | LoRA 4b (NF4), atenção eager, salvamento do adaptador | 2.500638 |
-| `lora_full` | **d5** (Full → LoRA, 3 etapas) | Recarga com troca de quantização 4↔16 bits, continuação do adaptador, troca de divisão, merge LoRA→base | 3.452273 |
-| `lora_etapas` | **d21** (fundido, em 4 bits) | Modo fusão: 7 etapas num único `trainer.train()`, filtro por faixa de ID, melhor checkpoint global | 3.383937 |
+| `full` | **c** (Full FT direto) | Full FT 16b, fallback SDPA, salvamento do modelo completo | 3.568324 |
+| `lora` | **b** (QLoRA direto, r=8) | LoRA 4b (NF4), atenção eager, salvamento do adaptador | 2.905559 |
+| `lora_full` | **d5** (Full → LoRA, 3 etapas) | Recarga com troca de quantização 4↔16 bits, continuação do adaptador, troca de divisão, merge LoRA→base | 3.851118 |
+| `lora_etapas` | **d21** (fundido, em 4 bits) | Modo fusão: 7 etapas num único `trainer.train()`, filtro por faixa de ID, melhor checkpoint global | 3.778387 |
 
-Referência: RTX 3060 12 GB, `src/requirements.txt` (TRL 1.7.0), 29/11/2026. Os testes só
+Referência: RTX 3060 12 GB, `src/requirements.txt` (TRL 1.7.0), 30/11/2026. Os testes só
 verificam o mecanismo. As etapas usam faixas de ID ou 50% dos dados, não níveis de dificuldade,
 então os números não dizem nada sobre o efeito do currículo.
 
@@ -69,8 +69,10 @@ python ../../src/treinar.py --treinar 04_treinar_puil_full.yaml --reset  # apaga
 O `treinar.sh` roda os três treinos principais em sequência. O `job_treinar_puil.sh` é a versão
 para Slurm (`sbatch`) e usa os caminhos do cluster da PUCPR; ajuste-os antes de usar.
 
-> **VRAM:** o Full FT do 1.5B ocupa os 12 GB da RTX 3060 (~7,2 GB alocados ao fim). Os YAMLs
-> usam `loss_type: nll`, porque o `chunked_nll` (padrão do TRL ≥ 1.7) estoura a memória nessa GPU.
+> **VRAM:** na RTX 3060, o pico de memória reservada é de ~4,5 GB no `full`, ~4,7 GB no `lora_full`
+> e abaixo de 3 GB nos testes só com LoRA. Os YAMLs usam `loss_type: nll` em vez do `chunked_nll`
+> (padrão do TRL ≥ 1.7), que gasta mais VRAM com contexto curto. A escolha vem de quando o mini
+> experimento usava o Qwen2.5-1.5B, cujo Full FT estourava os 12 GB com o `chunked_nll`.
 
 ### 5. Extração de Dados com Modelos Treinados
 Após o treino, use o motor de inferência (vLLM em batch) para extrair as respostas utilizando os novos pesos treinados. O processamento em lote é invocado através das configurações da etapa 05.

@@ -12,9 +12,9 @@
 #            dificuldade. As etapas 2 e 3 compartilham o alias "completo".
 # Saída    : treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_full) — modelo completo (LoRA mesclado)
 #            → extração: 05_extracao_treino_puil_lora_full.yaml
-# Esperado : melhor eval_loss por etapa = 3.2405 → 3.4433 → 3.4523 (RESUMO: 3.452273) · ~7 min
-#            · pico de ~11,6 GB reservados na etapa Full. Igual ao treino de 05/07 com TRL 1.0.0.
-# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 29/11/2026.
+# Esperado : melhor eval_loss por etapa = 3.7800 → 3.8649 → 3.8511 (RESUMO: 3.851118) · ~6 min
+#            · pico de ~4,7 GB reservados.
+# Referência: RTX 3060 12 GB, env com src/requirements.txt (TRL 1.7.0), 30/11/2026.
 # Obs.     : a seção `treinamento` traz padrões (épocas, LR, max_seq_length, batch); os campos
 #            de cada etapa em `curriculum.divisao` têm prioridade. Os valores acima são os efetivos.
 # Executar : python ../../src/treinar.py --treinar 04_treinar_puil_lora_full.yaml --reset
