@@ -1,7 +1,7 @@
 # Plano de Extração do Pipeline de Treinamento para o Pacote `lb-ds`
 
 > **Versão alvo do pacote:** `lb-ds` `0.2.0`  
-> **Status:** Fases 0 a 3 concluídas (30/11/2026): `lb-ds` na branch `feat/treinamento` (commit `cf04f2f`); Fase 3 aplicada na `main` do `llms` (sem commit). Falta a Fase 4 (release 0.2.0). Ver a Seção 9.  
+> **Status:** concluído em 30/11/2026: `lb-ds` 0.2.0 publicado no PyPI (tag `v0.2.0`), com o treinamento; o `llms` usa `lbds-treinar` e `lbds-predizer`. Ver a Seção 9.  
 > **Objetivo:** Incorporar o pipeline genérico de treinamento (`src/treinar*.py` + `src/util_tiktoken.py` + documentação de treino) ao pacote [`lb-ds`](https://github.com/luizanisio/lb-ds), consolidando um artefato único e versionado para a dissertação e o artigo, enquanto o repositório `llms` permanece como a instanciação reproduzível dos experimentos (YAMLs, preparo dos corpora — incluindo `util_ckan.py` —, scripts de análise específicos e resultados).
 
 ---
@@ -221,14 +221,14 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 
 ## 8. Critérios de Conclusão (Definition of Done)
 
-- [ ] Tag `pre-lbds-treino` criada no `llms` antes da remoção dos arquivos de `src/`.
-- [ ] `pip install lb-ds` em ambiente sem GPU/PyTorch instala sem puxar `torch`/`transformers`/`trl` e passa toda a suite de testes CPU-only (`pytest`).
-- [ ] `lbds-treinar --datasets` e `--graficos` e `lbds-predizer --info` reproduzem o baseline da Fase 0 nos YAMLs dos experimentos.
-- [ ] Treino completo do `puil-mini-experimento` (0.5B) via `lbds-treinar` reproduz o `eval_loss` de referência dentro da tolerância medida na Fase 0 e passa em `lbds-predizer --predict` e `--merge`.
-- [ ] `lbds-extrair --revisar` e `lbds-treinar --consolidar-graficos` reproduzem a saída dos scripts atuais, e a consolidação encerra com erro quando a convenção `(<protocolo>)` não é seguida.
-- [ ] `lbds-ambiente` cobre o perfil de treino do `teste_ambiente.py`.
-- [ ] Todos os `job_treinar_*.sh`, YAMLs, notebooks e READMEs do `llms` atualizados e sem referências quebradas a `src/treinar*.py` e `src/teste_ambiente.py` (exceto `experimentos/summa_qualifica/`, histórico; ver Seção 2.3).
-- [ ] `lb-ds==0.2.0` publicado no PyPI, fixado em `llms/src/requirements.txt` e validado em ambiente limpo.
+- [x] Tag `pre-lbds-treino` criada no `llms` antes da remoção dos arquivos de `src/`.
+- [x] `pip install lb-ds` em ambiente sem GPU/PyTorch instala sem puxar `torch`/`transformers`/`trl` e passa toda a suite de testes CPU-only (`pytest`).
+- [x] `lbds-treinar --datasets` e `--graficos` e `lbds-predizer --info` reproduzem o baseline da Fase 0 nos YAMLs dos experimentos.
+- [x] Treino completo do `puil-mini-experimento` (0.5B) via `lbds-treinar` reproduz o `eval_loss` de referência dentro da tolerância medida na Fase 0 e passa em `lbds-predizer --predict` e `--merge`.
+- [x] `lbds-extrair --revisar` e `lbds-treinar --consolidar-graficos` reproduzem a saída dos scripts atuais, e a consolidação encerra com erro quando a convenção `(<protocolo>)` não é seguida.
+- [x] `lbds-ambiente` cobre o perfil de treino do `teste_ambiente.py`.
+- [x] Todos os `job_treinar_*.sh`, YAMLs, notebooks e READMEs do `llms` atualizados e sem referências quebradas a `src/treinar*.py` e `src/teste_ambiente.py` (exceto `experimentos/summa_qualifica/`, histórico; ver Seção 2.3).
+- [x] `lb-ds==0.2.0` publicado no PyPI, fixado em `llms/src/requirements.txt` e validado em ambiente limpo.
 
 ---
 
@@ -282,4 +282,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 - Decisão 5 (`familia`): nada a fazer (ver a Seção 7).
 - Build local (`python -m build`, sem upload): wheel com os 23 módulos de `lbds/treinamento/`, `revisar_saidas` e os 7 entry points; metadados 0.2.0 com o extra `[treino]`; sdist com `CHANGELOG.md`, docs e dados de teste. Suíte completa: 360 testes passando (sem `bert`).
 - Falta (usuário): merge da `feat/treinamento` na `main` do lb-ds, push, tag `v0.2.0`, publicação no PyPI e GitHub Release; depois os passos 2 a 4.
+- Publicação (usuário): `5556121` (o `test_template_ollama` é pulado sem `transformers`, como no CI, que instala só `lb-ds[dev]`; conferido num venv limpo: 354 passed, 9 skipped), `c035ab7` (data no `CHANGELOG.md`), tag `v0.2.0` e publicação pelo `publish.yml` (TestPyPI → PyPI).
+- Validação em ambiente limpo: puil-mini no Colab com o `lb-ds` 0.2.0 instalado do PyPI (sem repositório editável).
+- `llms`: `lb-ds==0.2.0` nos requirements (`a14596d`); push da `main` depois da publicação.
 
