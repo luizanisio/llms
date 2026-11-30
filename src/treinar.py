@@ -4506,15 +4506,7 @@ def _cli() -> None:
     parser = argparse.ArgumentParser(
         description="Fine-tune LLMs (Gemma, Qwen, Llama, DeepSeek) com configuração YAML.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-  --treinar         Inicia ou continua o treinamento
-  --datasets        Levanta e exibe relatório de instâncias dos datasets (dry-run)
-  --reset           Limpa o treinamento atual (com confirmação)
-  --reset --treinar Limpa e inicia treinamento do zero
-  --dicas           Injeta comentários de dicas no YAML de configuração
-  --graficos        Regenera os gráficos estatísticos do treinamento
-  
-Sem argumentos: modo interativo (seleciona YAML e ação via menu).
+        epilog="""Sem argumentos: modo interativo (seleciona YAML e ação via menu).
 
 Para avaliação, predição e exportação, use: treinar_avaliar.py
 

@@ -27,7 +27,7 @@ Os scripts principais de execução estão organizados na pasta `src/`:
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/experimentos/puil-mini-experimento/puil_mini_colab.ipynb)
 
 O notebook clona este repositório e roda o mini experimento de ponta a ponta com o código real do
-projeto: quatro treinos curtos do Qwen2.5-1.5B-Instruct (Full FT, QLoRA, transições LoRA ↔ Full e
+projeto: quatro treinos curtos do Qwen2.5-0.5B-Instruct (Full FT, QLoRA, transições LoRA ↔ Full e
 fusão do curriculum learning), a extração das respostas com vLLM e a comparação com o gabarito pelo
 pacote `lb-ds`. Requer GPU **L4 ou A100** no Colab e leva cerca de 1 hora. Detalhes em
 [`README_MINI_EXPERIMENTO.md`](./experimentos/puil-mini-experimento/README_MINI_EXPERIMENTO.md).
