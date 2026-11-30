@@ -95,3 +95,16 @@ lbds-comparar config_comparacao.yaml   # comparação multi-métrica + estatíst
 lbds-avaliar  --grupos juiz:llm humanos:humano --bayes   # juiz LLM × humanos
 ```
 Veja o README do pacote para o passo a passo com exemplos.
+
+
+## Desenvolvimento e uso de IA
+
+Este projeto foi concebido e desenvolvido pelo autor ao longo de 2025 e 2026. Modelos de
+fronteira de IA generativa foram empregados como ferramenta auxiliar para revisar, refinar
+e contribuir para a estabilidade e a consistência do código e da documentação, especialmente
+nas etapas finais antes da publicação dos resultados dos experimentos.
+
+*This project was designed and developed by the author across 2025 and 2026. Frontier
+generative AI models were used as an auxiliary tool to review, refine, and support the
+stability and consistency of the code and documentation, particularly in the closing stages
+prior to publishing the final experimental results.*
