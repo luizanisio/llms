@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar.py --datasets 04_treinar_d_mini_fusao.yaml
-# Executar com: python ../../src/treinar.py --treinar 04_treinar_d_mini_fusao.yaml
+# Executar com: lbds-treinar --datasets 04_treinar_d_mini_fusao.yaml
+# Executar com: lbds-treinar --treinar 04_treinar_d_mini_fusao.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 1.5B (Mini teste de FUSÃO)

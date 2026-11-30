@@ -2,10 +2,11 @@
 Autor: Luiz Anísio
 Fonte: https://github.com/luizanisio/llms/tree/main/src
 
-> **Extração, comparação e avaliação foram separadas no pacote [`lb-ds`](https://github.com/luizanisio/lb-ds)**
-> (`pip install lb-ds`). Esta pasta contém o pipeline de **treinamento**; os experimentos
-> chamam o pacote pelas CLIs `lbds-extrair`, `lbds-comparar` e `lbds-avaliar`.
-> O código anterior à separação está na tag `pre-lbds` deste repositório.
+> **Treinamento, extração, comparação e avaliação estão no pacote [`lb-ds`](https://github.com/luizanisio/lb-ds)**
+> (`pip install lb-ds`). Os experimentos chamam o pacote pelas CLIs `lbds-treinar`, `lbds-predizer`,
+> `lbds-extrair`, `lbds-comparar` e `lbds-avaliar`. Esta pasta guarda os coletores de dados específicos
+> deste projeto e a definição do ambiente. O código anterior às separações está nas tags `pre-lbds`
+> (extração, comparação e avaliação) e `pre-lbds-treino` (treinamento) deste repositório.
 
 ## Contents
 
@@ -13,9 +14,7 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 
 | File / Module | Role |
 |---|---|
-| `util_tiktoken.py` | Token counting via tiktoken for cost estimation (training reports) |
 | `util_ckan.py` | CKAN dataset loading and API interaction (coleta do dataset STJ / Summa) |
-| `teste_ambiente.py` | Environment check — packages and versions, CUDA, GPU, flash attention/SDPA; prints install hints for anything missing (`python src/teste_ambiente.py`) |
 
 ### Módulos movidos para o pacote `lb-ds`
 
@@ -25,59 +24,43 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 | `util_vllm_batch.py`, `util_vllm_batch_view.py` | `lbds.extracao.batch`, `lbds.extracao.batch_view` | `lbds-extrair` |
 | `util_openai.py` | `lbds.extracao.clientes_api` | — |
 | `treinar_vllm_inference.py` | `lbds.extracao.vllm_inference` | — |
+| `treinar_revisar_saidas.py` | `lbds.extracao.revisar_saidas` | `lbds-extrair --revisar` |
 | `comparar_extracoes.py` (+ `_util`, `_graficos`, `_baycomp`, `_exemplo`) | `lbds.comparacao.pipeline` (+ `dataset`, `graficos`, `baycomp_runner`, `templates`) | `lbds-comparar` |
 | `util_json*.py` | `lbds.comparacao.json_analise`, `json_carga`, `json_dados`, `json_divisoes`, `json_exemplos`, `json_graficos`, `json_relatorio` | — |
 | `util_bertscore.py`, `util_sbert.py` | `lbds.comparacao.bertscore`, `lbds.comparacao.sbert` | — |
 | `util_analise_estatistica.py`, `util_est_bayesiana.py` | `lbds.comparacao.estatistica`, `lbds.comparacao.bayesiana` | — |
 | `realizar_avaliacoes.py`, `realizar_avaliacoes_graficos.py` | `lbds.avaliacao.pipeline`, `lbds.avaliacao.graficos` | `lbds-avaliar` |
+| `treinar.py` | `lbds.treinamento.trainer` (motor `LLMsTrainer`) e `lbds.treinamento.cli` | `lbds-treinar` |
+| `treinar_avaliar.py`, `treinar_realizar_predicoes.py`, `treinar_export.py` | `lbds.treinamento.avaliar`, `.predicoes`, `.export` | `lbds-predizer` |
+| `treinar_util.py`, `treinar_dataset.py`, `treinar_pipeline.py`, `treinar_fusao.py` | `lbds.treinamento.config`, `.dataset`, `.pipeline`, `.fusao` | — |
+| `treinar_actions.py`, `treinar_datasets_relatorio.py`, `treinar_dicas.py`, `treinar_historico.py`, `treinar_report.py` | `lbds.treinamento.actions`, `.datasets_relatorio`, `.dicas`, `.historico`, `.report` | — |
+| `treinar_graficos.py`, `treinar_monitor.py`, `treinar_logging.py` | `lbds.treinamento.graficos`, `.monitor`, `.logging` | — |
+| `treinar_model_loader.py`, `treinar_chat_templates.py`, `treinar_to_ollama.py` | `lbds.treinamento.model_loader`, `.chat_templates`, `.to_ollama` | — |
+| `treinar_consolidar_graficos.py` | `lbds.treinamento.consolidar_graficos` | `lbds-treinar --consolidar-graficos` |
+| `util_tiktoken.py` | `lbds.treinamento.tiktoken_utils` | — |
+| `teste_ambiente.py` | `lbds.ambiente` (perfil de treino) | `lbds-ambiente --extras treino` |
 
 Removidos: `util_bertscore_service.py` (sem uso) e `util/get_git.py` (substituído por `pip install lb-ds`).
 `util_prompt.py` foi movido para `src2/`.
-
-### Training Pipeline (HF Transformers + PEFT + TRL)
-
-| File / Module | Role |
-|---|---|
-| `treinar.py` | Main fine-tuning entry point and class (`LLMsTrainer`): LoRA/QLoRA, Full FT, curriculum and fusion via HF Transformers + PEFT + TRL |
-| `treinar_actions.py` | CLI action dispatcher (`--info`, `--stats`, `--treinar`, `--reset`, etc.) |
-| `treinar_pipeline.py` | Curriculum learning pipeline with unified state/metrics tracking |
-| `treinar_util.py` | YAML config loader/validator (`YamlTreinamento`) and folder-based dataset loader |
-| `treinar_dataset.py` | Dataset loading, validation, and preparation for curriculum-based training |
-| `treinar_datasets_relatorio.py` | Dataset inspection and statistical report generator |
-| `treinar_export.py` | Export and inference engine — predict (HF/vLLM/Ollama), interactive inference, LoRA merge |
-| `treinar_fusao.py` | Weights fusion utilities (merge checkpoints and progressive unfreezing boundaries) |
-| `treinar_avaliar.py` | Evaluation and statistics for trained models |
-| `treinar_graficos.py` | Chart generation for training metrics (loss curves, token-distribution boxplots) |
-| `treinar_report.py` | Markdown report generator for training runs |
-| `treinar_historico.py` | Training history manager — versioned YAML snapshots, event log files |
-| `treinar_logging.py` | Centralized logging configuration (levels, timestamps, file + console output) |
-| `treinar_monitor.py` | Resource monitor — continuous RAM/GPU tracking during predictions |
-| `treinar_dicas.py` | Inline documentation hints injected into YAML configuration files |
-| `treinar_model_loader.py` | Model loading via HF Transformers + PEFT (base & LoRA), 4-bit/8-bit quantization. |
-| `treinar_chat_templates.py` | Native HF chat-template module — auto-detects template by model family |
-| `treinar_realizar_predicoes.py` | Prediction and interactive inference classes for LLM models (HF, vLLM via `lbds.extracao.vllm_inference`, Ollama) |
-| `treinar_to_ollama.py` | Ollama Modelfile generator for importing merged HF models into Ollama |
-| `treinar_consolidar_graficos.py` | Collects the training charts of an experiment into `treinos/graficos/` (optionally regenerating them with `treinar.py --graficos`) |
-| `treinar_revisar_saidas.py` | Summarizes extraction outputs (`.parquet`) per protocol and writes `RESUMO_EXTRACOES.md` |
 
 ### Componentes Secundários (`src2/`)
 
 Scripts auxiliares e de experimentação fora do pipeline principal (jobs de ambiente do cluster,
 experimentos com Unsloth, notebooks didáticos, protótipos). Veja [`src2/README.md`](../src2/README.md).
 
-Os testes das utilidades de comparação/avaliação migraram para `lb-ds/tests/`.
+Os testes das utilidades de treino, comparação e avaliação estão em `lb-ds/tests/`.
 
 ### Documentation
 
 | File | Description |
 |---|---|
-| `treinar.md` | Full documentation for the training package (Gemma-3, Deepseek, Llama, Qwen fine-tuning via YAML) |
-| `treinar_unfreeze_fusao.md` | Progressive unfreezing and fusion documentation |
-| `treinar_readme_ollama.md` | Step-by-step guide to export a model to HF safetensors, convert to GGUF, and import into Ollama |
 | `util_ckan.md` | Documentation for the CKAN data handling utilities |
+| [`README_lb-ds.md`](README_lb-ds.md) | Uso do pacote `lb-ds` neste projeto, correspondência dos comandos antigos e verificações das separações |
 
-Documentação de extração, comparação e avaliação (incluindo as regras de comparação de campos
-vazios): [`lb-ds/docs`](https://github.com/luizanisio/lb-ds/tree/main/docs).
+Documentação do treinamento (antigos `treinar.md`, `treinar_unfreeze_fusao.md` e
+`treinar_readme_ollama.md`) e de extração, comparação e avaliação:
+[`lb-ds/docs`](https://github.com/luizanisio/lb-ds/tree/main/docs) (`treinamento.md`,
+`treinamento_unfreeze_fusao.md`, `treinamento_ollama.md`, ...).
 
 ### Requirements
 
@@ -90,16 +73,21 @@ vazios): [`lb-ds/docs`](https://github.com/luizanisio/lb-ds/tree/main/docs).
 ## Important
 
 - O arquivo `.env` fica na **raiz** do projeto (`llms/.env`); use `llms/.env_template` como modelo.
-  Ele é encontrado por busca ascendente a partir da pasta do YAML e do diretório atual, tanto pelo
-  treino quanto pelas CLIs `lbds-*`. Os valores do `.env` sobrescrevem variáveis já exportadas no ambiente.
+  Ele é encontrado pelas CLIs `lbds-*` (inclusive o treino) por busca ascendente a partir da pasta
+  do YAML e do diretório atual. Os valores do `.env` sobrescrevem variáveis já exportadas no ambiente.
 
-# Liger Kernel e Múltiplas GPUs (Device Map Auto)
+# Notas sobre o treinamento (`lbds-treinar`)
+
+As seções abaixo resumem cuidados práticos do treino. A documentação completa está em
+[`docs/treinamento.md`](https://github.com/luizanisio/lb-ds/blob/main/docs/treinamento.md) do lb-ds.
+
+## Liger Kernel e Múltiplas GPUs (Device Map Auto)
 
 O framework de treinamento possui integração nativa e flexível com o **Liger Kernel** para reduzir consideravelmente o consumo de VRAM através de fusão de operações (Fused RoPE, Fused RMSNorm, Fused Cross Entropy). 
 
 No entanto, o Liger Kernel possui limitações inerentes de *device mismatch* na `CrossEntropyLoss` quando os parâmetros e os dados de entrada são divididos entre múltiplas GPUs (ex: `device_map="auto"`). Além disso, a ausência do *Flash Attention 2* pode gerar erros numéricos (`NaN`) ao computar o loss durante a validação caso a Cross Entropy do Liger esteja habilitada.
 
-### Comportamento Automático do Model Loader
+#### Comportamento Automático do Model Loader
 
 Para tornar a experiência fluida sem perda de recursos, a ferramenta adota as seguintes **medidas de segurança automáticas**:
 
@@ -111,11 +99,11 @@ Para tornar a experiência fluida sem perda de recursos, a ferramenta adota as s
 - Você **continua se beneficiando da economia de VRAM** trazida pelo Fused RMSNorm, Fused SwiGLU e Fused RoPE do Liger Kernel nas camadas internas do Transformer.
 - O treinamento e o cálculo de loss na validação (`eval_loss`) ocorrerão corretamente, pois o framework retornará o controle da perda para o HuggingFace usando a `CrossEntropyLoss` padrão e propagando os tensores no ambiente Multi-GPU da forma esperada.
 
-# Full Finetuning vs LoRA: Evitando Explosão de Loss (NaN/Inf)
+## Full Finetuning vs LoRA: Evitando Explosão de Loss (NaN/Inf)
 
 O framework suporta tanto treinamento via adaptadores quantizados (QLoRA) quanto atualização total dos pesos (Full Finetuning). No entanto, o Full Finetuning de grandes LLMs (como Qwen 1.5B/7B) em sequências longas exige configuração cuidadosa para evitar instabilidade numérica e colapso de perda (Loss `NaN` ou Infinito).
 
-### Dicas Críticas para Full Finetuning:
+#### Dicas Críticas para Full Finetuning:
 
 1. **Precisão Nativa e o Parâmetro `nbits`**:
    Full Finetuning exige que os pesos do modelo sejam totalmente atualizáveis, ou seja, não podem estar em matrizes quantizadas (4-bits ou 8-bits). 
@@ -145,8 +133,9 @@ pip install "torch==2.10.0" torchvision --index-url https://download.pytorch.org
 pip install vllm==0.18.1 triton==3.6.0
 # 3. Instala todo o resto (a partir da raiz llms/)
 TMPDIR=/var/tmp pip install -r ./src/requirements.txt
-# 4. Pacote lb-ds (extração, comparação e avaliação): já vem do PyPI pelo requirements.txt.
+# 4. Pacote lb-ds (treinamento, extração, comparação e avaliação): já vem do PyPI pelo requirements.txt.
 #    Opcional, para desenvolvimento local com o repositório irmão (DEPOIS dos requirements):
 pip install -e ../lb-ds
-
+# 5. Verifica o ambiente (pacotes, GPU, SDPA e variáveis do treino)
+lbds-ambiente --extras treino
 ```

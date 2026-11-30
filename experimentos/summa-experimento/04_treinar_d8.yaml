@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar.py --treinar 04_treinar_d8.yaml
-# Executar com: python ../../src/treinar.py --datasets 04_treinar_d8.yaml
+# Executar com: lbds-treinar --treinar 04_treinar_d8.yaml
+# Executar com: lbds-treinar --datasets 04_treinar_d8.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen2.5-7B-Instruct (Protocolo D8)

@@ -44,7 +44,7 @@ Os diferentes protocolos de treinamento (B, C, D1, D2, etc.) estão mapeados em 
 ```bash
 sbatch job_treinar_bc.sh
 ```
-*Dica: O script `job_treinar_*.sh` aloca a GPU e inicia o processo `treinar.py`. Os logs podem ser acompanhados na pasta `saidas/`.*
+*Dica: O script `job_treinar_*.sh` aloca a GPU e inicia o treino (`python -m lbds treinar`). Os logs podem ser acompanhados na pasta `saidas/`.*
 
 ### 5. Extração de Dados com Modelos Treinados
 Após a conclusão do treinamento, os modelos ajustados (LoRA) estarão salvos em `treinos/`. Para extrair as informações do conjunto de teste com esses pesos treinados, usamos as configurações `05_extracao_*_teste.yaml`.

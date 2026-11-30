@@ -1,5 +1,5 @@
-# Executar com: python ../../src/treinar.py --treinar 04_treinar_d7.yaml
-# Executar com: python ../../src/treinar.py --datasets 04_treinar_d7.yaml
+# Executar com: lbds-treinar --treinar 04_treinar_d7.yaml
+# Executar com: lbds-treinar --datasets 04_treinar_d7.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 1.5B (Protocolo D7)

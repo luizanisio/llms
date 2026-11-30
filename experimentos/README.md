@@ -143,10 +143,10 @@ TMPDIR=/var/tmp MAX_JOBS=8 pip install flash-attn --no-build-isolation --no-deps
 
 ### Passo 6: Validar o ambiente
 ```bash
-python ../src/teste_ambiente.py
+lbds-ambiente --extras treino
 ```
-Verifica pacotes, versões, CUDA, GPU e backends SDPA, alertando sobre qualquer configuração
-pendente.
+Verifica pacotes, versões, CUDA, GPU e backends SDPA e as variáveis de ambiente (sem exibir os
+valores), alertando sobre qualquer configuração pendente.
 
 ---
 

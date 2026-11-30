@@ -39,7 +39,6 @@ cd "$SCRIPT_DIR"
 
 # Constante de diretório base para facilitar portabilidade
 BASE_DIR="/students/luiz.abatitucci/llms/experimentos/pubmed-experimento"
-SRC_DIR="$(dirname $(dirname "$BASE_DIR"))/src"
 
 source /opt/conda/etc/profile.d/conda.sh
 conda activate luizbat02
@@ -52,14 +51,17 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
-#python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_d_mini_ff_lora.yaml
+#python -m lbds treinar --treinar $BASE_DIR/04_treinar_d_mini_ff_lora.yaml
 
-python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_b.yaml
+python -m lbds treinar --treinar $BASE_DIR/04_treinar_b.yaml
 
-python $SRC_DIR/treinar.py --treinar $BASE_DIR/04_treinar_c.yaml
+python -m lbds treinar --treinar $BASE_DIR/04_treinar_c.yaml
 
 echo "=== Job finalizado: $(date) ==="

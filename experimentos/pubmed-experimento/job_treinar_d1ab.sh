@@ -39,7 +39,6 @@ cd "$SCRIPT_DIR"
 
 # Constante de diretório base para facilitar portabilidade
 BASE_DIR="/students/luiz.abatitucci/llms/experimentos/pubmed-experimento"
-SRC_DIR="$(dirname $(dirname "$BASE_DIR"))/src"
 
 source /opt/conda/etc/profile.d/conda.sh
 conda activate luizbat01
@@ -78,7 +77,7 @@ for CONFIG in "${CONFIGS[@]}"; do
     echo "=> Já treinado. Arquivo $LOSS_FILE encontrado. Pulando."
   else
     echo "=> Arquivo $LOSS_FILE não encontrado. Iniciando treinamento..."
-    python $SRC_DIR/treinar.py --treinar "$BASE_DIR/$CONFIG"
+    python -m lbds treinar --treinar "$BASE_DIR/$CONFIG"
   fi
 done
 

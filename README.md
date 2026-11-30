@@ -5,19 +5,20 @@ Este repositório contém pacotes e utilitários para treinamento, avaliação, 
 - ao final do experimento, uma tag será gerada para congelar o código que vai refletir fielmente o que foi utilizado na pesquisa.
 - os exemplos para uso em notebooks na nuvem são simples, o iteal é baixar o projeto em um env específico e fazer os experimentos no computador.
 
-## 📁 Estrutura do Projeto (`src/`)
+## 📁 Estrutura do Projeto
 
-Os scripts principais de execução estão organizados na pasta `src/`:
+O código de treinamento, extração, comparação e avaliação está no pacote [`lb-ds`](https://github.com/luizanisio/lb-ds), usado pelas CLIs abaixo. Este repositório guarda os experimentos: YAMLs, preparo dos corpora, scripts de análise e resultados.
 
-- **Treinamento (`treinar.py`)**: Realiza fine-tuning de modelos com HuggingFace Transformers + PEFT + TRL, configurado por arquivos YAML. Suporta Curriculum Learning (múltiplas etapas com metas customizadas de Loss ou Épocas), LoRA/QLoRA, Full Fine-Tuning, descongelamento progressivo e checkpoints automáticos. 👉 **[Ler Documentação Completa](./src/treinar.md)**.
-- **Avaliação (`treinar_avaliar.py`)**: Gera estatísticas de tokens, valida arquivos divisões e orquestra execuções de validação pontuais e em lote de inferência. 👉 **[Ler Documentação Completa](./src/treinar.md)**.
-- **Predição (`treinar_realizar_predicoes.py`)**: Motor unificado de inferência com CLI desacoplado, com suporte a HuggingFace Transformers, vLLM e API do Ollama.
-- **Extração, Comparação e Avaliação (pacote [`lb-ds`](https://github.com/luizanisio/lb-ds))**: extração em lote (`lbds-extrair`), comparação de extrações contra um gabarito com ROUGE, BERTScore, SBERT e Levenshtein, estatística frequentista e bayesiana e geração de divisões de treino por dificuldade (`lbds-comparar`), e validação de juízes LLM contra avaliadores humanos (`lbds-avaliar`). O código anterior à separação está na tag `pre-lbds`.
+- **Treinamento (`lbds-treinar`)**: Realiza fine-tuning de modelos com HuggingFace Transformers + PEFT + TRL, configurado por arquivos YAML. Suporta Curriculum Learning (múltiplas etapas com metas customizadas de Loss ou Épocas), LoRA/QLoRA, Full Fine-Tuning, descongelamento progressivo e checkpoints automáticos. 👉 **[Ler Documentação Completa](https://github.com/luizanisio/lb-ds/blob/main/docs/treinamento.md)**.
+- **Predição e estatísticas do treino (`lbds-predizer`)**: Gera estatísticas de tokens, informações do treino, predições com HuggingFace Transformers, vLLM ou Ollama e o merge LoRA + base. 👉 **[Ler Documentação Completa](https://github.com/luizanisio/lb-ds/blob/main/docs/treinamento.md)**.
+- **Extração, Comparação e Avaliação**: extração em lote (`lbds-extrair`), comparação de extrações contra um gabarito com ROUGE, BERTScore, SBERT e Levenshtein, estatística frequentista e bayesiana e geração de divisões de treino por dificuldade (`lbds-comparar`), e validação de juízes LLM contra avaliadores humanos (`lbds-avaliar`).
+- **Código anterior às separações**: tags `pre-lbds` (extração, comparação e avaliação) e `pre-lbds-treino` (treinamento, `src/treinar*.py`). Correspondência dos comandos antigos em [`src/README_lb-ds.md`](./src/README_lb-ds.md).
+- **`src/`**: coletor do Portal de Dados Abertos do STJ (`util_ckan.py`) e definição do ambiente (`requirements*.txt`). 👉 **[Ver `src/README.md`](./src/README.md)**.
 - **Scripts auxiliares e de experimentação (`src2/`)**: jobs de verificação do ambiente no cluster, experimentos com Unsloth, notebooks didáticos de fine-tuning e protótipos, fora do pipeline principal. 👉 **[Ver `src2/README.md`](./src2/README.md)**.
 
 ## 🚀 Guias e Planejamentos (Para Pesquisadores e Desenvolvedores)
 
-- 📝 **[Limitações conhecidas e roadmap](./src/treinar.md)**: as seções *Limitações Técnicas Operacionais Conhecidas* e *Próximas Funcionalidades / Roadmap* de `src/treinar.md` descrevem como estender o código, os comportamentos anormais conhecidos dos motores integrados (e.g. exceções em Tensor Parallelism Multi-GPU com vLLM) e os próximos desenvolvimentos pretendidos.
+- 📝 **[Limitações conhecidas e roadmap](https://github.com/luizanisio/lb-ds/blob/main/docs/treinamento.md)**: as seções *Limitações Técnicas Operacionais Conhecidas* e *Próximas Funcionalidades / Roadmap* de `docs/treinamento.md` (lb-ds) descrevem como estender o código, os comportamentos anormais conhecidos dos motores integrados (e.g. exceções em Tensor Parallelism Multi-GPU com vLLM) e os próximos desenvolvimentos pretendidos.
 - 🔬 **[Replicação dos experimentos](./experimentos/README.md)**: ambiente, passo a passo e desenho dos protocolos.
 
 ---
@@ -73,10 +74,10 @@ pip install -e ../lb-ds
 ### 5. Verificar o ambiente
 
 ```bash
-python src/teste_ambiente.py
+lbds-ambiente --extras treino
 ```
 
-O script confere todos os pacotes, versões, CUDA, GPU e flash attention, e exibe dicas de instalação para o que estiver faltando.
+O verificador do lb-ds confere pacotes e versões, CUDA, GPU, backends SDPA e flash attention e as variáveis de ambiente (sem exibir os valores), e indica o que instalar para o que estiver faltando.
 
 ---
 

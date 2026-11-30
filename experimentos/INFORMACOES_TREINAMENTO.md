@@ -85,7 +85,7 @@ SemClinBr. No PubMed ela não existe na inferência, apenas no treino.
 
 Etapas `full` sempre rodam em 16 bits; etapas `lora` usam o `nbits` global do YAML. O modelo é
 descarregado e recarregado quando a etapa seguinte exige outra precisão
-(`treinar.py`, `_aplicar_etapa_curriculum()`):
+([`trainer.py`](https://github.com/luizanisio/lb-ds/blob/main/src/lbds/treinamento/trainer.py) do lb-ds, `_aplicar_etapa_curriculum()`):
 
 ```python
 alvo_nbits = 16 if etapa.tipo == "full" else self._yaml_config.treinamento.nbits
@@ -157,7 +157,7 @@ D19, D20 e D25. D24 é LoRA 4b fundido: não faz merge, mas treina sobre base NF
 ## 3. Lote efetivo e override de `batch_size` por etapa
 
 `batch_size.efetivo` manda em `grad_batch_size`: `_aplicar_batch_size_auto`
-(`src/treinar_util.py`) recalcula `grad_batch_size = efetivo / (batch_size × n_gpus)` e
+([`config.py`](https://github.com/luizanisio/lb-ds/blob/main/src/lbds/treinamento/config.py) do lb-ds) recalcula `grad_batch_size = efetivo / (batch_size × n_gpus)` e
 sobrescreve o valor escrito no YAML.
 
 O override de `batch_size` por etapa **não** recalcula o acúmulo: a etapa troca o `batch_size`,

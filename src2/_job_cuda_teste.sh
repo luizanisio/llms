@@ -50,6 +50,6 @@ echo "==============================="
 
 echo "1. Testando ambiente"
 
-python /students/luiz.abatitucci/llms/src/teste_ambiente.py
+python -m lbds ambiente --extras treino
 
 echo "=== Job de Instalação Finalizado: $(date) ==="

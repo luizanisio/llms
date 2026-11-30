@@ -23,7 +23,7 @@ seaborn==0.13.2
 # Se a versão do editável diferir da fixada aqui, um novo pip install -r a troca pela do PyPI.
 lb-ds==0.1.1
 # bert_score: métricas BERTScore do lb-ds usando o torch deste ambiente
-# rouge-score: também usado diretamente pelo treino (treinar_util.py)
+# rouge-score: também usado diretamente pelo treino (lbds.treinamento.config)
 bert_score==0.3.13
 rouge-score==0.1.2
 

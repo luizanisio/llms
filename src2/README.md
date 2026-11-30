@@ -14,8 +14,8 @@ em [`src/`](../src/README.md).
 
 | Arquivo | O que faz |
 |---|---|
-| `_job_cuda_teste.sh` | Job Slurm que roda [`src/teste_ambiente.py`](../src/teste_ambiente.py) num nó com GPU, para conferir o ambiente do cluster. |
-| `_job_cuda_flash.sh` | Job Slurm que reinstala o PyTorch (`cu128`) e o `src/requirements.txt`, compila o `flash-attn` para H100 (`TORCH_CUDA_ARCH_LIST="9.0"`) e roda o `teste_ambiente.py`. |
+| `_job_cuda_teste.sh` | Job Slurm que roda o `lbds-ambiente --extras treino` num nó com GPU, para conferir o ambiente do cluster. |
+| `_job_cuda_flash.sh` | Job Slurm que reinstala o PyTorch (`cu128`) e o `src/requirements.txt`, compila o `flash-attn` para H100 (`TORCH_CUDA_ARCH_LIST="9.0"`) e roda o `lbds-ambiente --extras treino`. |
 | `inst_deps_treina.py` | Instalador de dependências pensado para o Google Colab (inclui o Unsloth). |
 
 Os dois jobs usam os caminhos, o env conda e o e-mail de notificação do cluster da PUCPR. Ajuste as
@@ -28,7 +28,7 @@ Requerem `pip install unsloth`.
 | Arquivo | O que faz |
 |---|---|
 | `treinar_gemma3.py` | Fine-tuning de Gemma-3 com Unsloth + TRL `SFTTrainer`, configurado por YAML. Se o YAML informado não existir, cria um modelo de configuração e encerra (`python treinar_gemma3.py CONFIG.yaml [--gpu 1]`). |
-| `exportar_gguf.py` | Exporta um modelo (merged ou LoRA) para GGUF com o Unsloth (`python exportar_gguf.py <modelo_dir> --quantization q4_k_m`). Para o caminho sem Unsloth (HF safetensors → `llama.cpp` → Ollama), veja [`src/treinar_readme_ollama.md`](../src/treinar_readme_ollama.md). |
+| `exportar_gguf.py` | Exporta um modelo (merged ou LoRA) para GGUF com o Unsloth (`python exportar_gguf.py <modelo_dir> --quantization q4_k_m`). Para o caminho sem Unsloth (HF safetensors → `llama.cpp` → Ollama), veja o [`docs/treinamento_ollama.md`](https://github.com/luizanisio/lb-ds/blob/main/docs/treinamento_ollama.md) do lb-ds. |
 | `util_prompt.py` | Classes `Prompt` e `UtilLLM` para carregar modelos locais (Gemma, Qwen, DeepSeek, Llama…) e gerar respostas, via Transformers ou Unsloth. |
 | `generate.py` | Chat interativo no terminal usando `util_prompt.py` (`python generate.py gemma-3-4b-it [unsloth]`). Lê o `HF_TOKEN` do `.env`. |
 | `teste_cuda.py` | Mostra as versões de PyTorch, Transformers e Unsloth e se a CUDA está disponível. |

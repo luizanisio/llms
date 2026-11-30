@@ -14,8 +14,8 @@ referência da sintaxe desses filtros, de onde cada um age e das armadilhas conh
 | Etapa | Script | Chave no YAML | O que recorta |
 | :-- | :-- | :-- | :-- |
 | **02 / 05** — Extração (inferência) | [`lbds-extrair`](https://github.com/luizanisio/lb-ds) | `entrada.filtro` | Quais documentos o modelo vai processar |
-| **04** — Treinamento (entrada) | [`treinar.py`](../src/treinar.py) | `curriculum.entrada.dataset_filtro` | Universo de documentos disponível para todo o treino |
-| **04** — Treinamento (etapa do currículo) | [`treinar.py`](../src/treinar.py) | `curriculum.divisao[].dataset_filtro` | Quais documentos entram **naquela etapa** do CL |
+| **04** — Treinamento (entrada) | [`lbds-treinar`](https://github.com/luizanisio/lb-ds) | `curriculum.entrada.dataset_filtro` | Universo de documentos disponível para todo o treino |
+| **04** — Treinamento (etapa do currículo) | [`lbds-treinar`](https://github.com/luizanisio/lb-ds) | `curriculum.divisao[].dataset_filtro` | Quais documentos entram **naquela etapa** do CL |
 | **03 / 06** — Comparação | [`lbds-comparar`](https://github.com/luizanisio/lb-ds) | `configuracao_comparacao.filtro` | Quais documentos entram nas métricas |
 | **03 / 06** — Comparação (por modelo) | [`lbds-comparar`](https://github.com/luizanisio/lb-ds) | `modelos_comparacao[].dataset_filtro` | Recorte extra aplicado a um parquet específico |
 

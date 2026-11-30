@@ -116,11 +116,11 @@ Cada protocolo tem um YAML pronto. Antes de treinar, confira o recorte de dados 
 
 ```bash
 # Relatório de instâncias e filtros de cada etapa (dry-run, não treina)
-python ../../src/treinar.py --datasets 04_treinar_d1.yaml
+lbds-treinar --datasets 04_treinar_d1.yaml
 ```
 
 ```bash
-python ../../src/treinar.py --treinar 04_treinar_d1.yaml
+lbds-treinar --treinar 04_treinar_d1.yaml
 ```
 
 Para treinos longos, use `tmux` (ver [README.md](./README.md#execução-em-background-tmux--nohup))
@@ -294,7 +294,7 @@ configuração do Label Studio em `avaliacao_llm_humana/README_AVALIACAO.md`.
 python tabela_experimentos.py          # gera RESUMO_EXPERIMENTOS.md
 
 # Na pasta de cada experimento: copia os gráficos de treino para treinos/graficos/
-python ../../src/treinar_consolidar_graficos.py
+lbds-treinar --consolidar-graficos
 ```
 
 As figuras de comparação são geradas na etapa 06 (`compara/analises_comparacao_*/graficos/` e

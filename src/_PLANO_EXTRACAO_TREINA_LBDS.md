@@ -1,7 +1,7 @@
 # Plano de Extração do Pipeline de Treinamento para o Pacote `lb-ds`
 
 > **Versão alvo do pacote:** `lb-ds` `0.2.0`  
-> **Status:** Fases 0 a 2 concluídas (30/11/2026) na branch `feat/treinamento` do `lb-ds` (sem commit); próximas: commit, Fase 3 (`llms`) e Fase 4 (release 0.2.0). Ver a Seção 9.  
+> **Status:** Fases 0 a 3 concluídas (30/11/2026): `lb-ds` na branch `feat/treinamento` (commit `cf04f2f`); Fase 3 aplicada na `main` do `llms` (sem commit). Falta a Fase 4 (release 0.2.0). Ver a Seção 9.  
 > **Objetivo:** Incorporar o pipeline genérico de treinamento (`src/treinar*.py` + `src/util_tiktoken.py` + documentação de treino) ao pacote [`lb-ds`](https://github.com/luizanisio/lb-ds), consolidando um artefato único e versionado para a dissertação e o artigo, enquanto o repositório `llms` permanece como a instanciação reproduzível dos experimentos (YAMLs, preparo dos corpora — incluindo `util_ckan.py` —, scripts de análise específicos e resultados).
 
 ---
@@ -200,7 +200,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 
 ### Fase 4 — Release `0.2.0` e Empacotamento Final para Dissertação / Artigo
 1. Atualizar versão do `lb-ds` para `0.2.0`, revisar `CHANGELOG.md`, construir sdist/wheel e publicar no PyPI + tag `v0.2.0` + GitHub Release.
-2. Em um ambiente conda limpo, validar a instalação do zero seguindo o guia de `README.md` com `lb-ds==0.2.0` vindo do PyPI (sem repositório editável) e rodar `lbds-ambiente` + `lbds-treinar --datasets`.
+2. Em um ambiente conda limpo, validar a instalação do zero seguindo o guia de `README.md` com `lb-ds==0.2.0` vindo do PyPI (sem repositório editável) e rodar `lbds-ambiente --extras treino` + `lbds-treinar --datasets` **no puil-mini** (os experimentos summa, pubmed e semclinbr têm dados consolidados e não devem ser executados).
 3. Fixar `lb-ds==0.2.0` em `llms/src/requirements.txt` e commitar/taggear a versão final de submissão no `llms`.
 4. *(Opcional, recomendado para o artigo e a dissertação)* Ativar integração Zenodo para emitir DOI citável tanto da release `lb-ds v0.2.0` (framework) quanto da tag final do `llms` (experimentos).
 
@@ -264,4 +264,15 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
   - **vLLM** (`--predict --engine vllm`, LoRA): 10/10 respostas idênticas.
   - **Merge 16 bits** (`--merge --quant 16bit`): `.safetensors` idênticos byte a byte no `lora` (merged) e no `full` (export). O `Modelfile` só muda na referência à documentação (`docs/treinamento_ollama.md`).
   - **HF greedy** (`--predict`): a geração HF não é reprodutível nem no código antigo. No `full` (bf16, SDPA, Liger), duas execuções do código antigo não repetem nenhuma das 10 respostas; no `lora` (4 bits), repetem 8 de 10. Antigo × lbds tem o mesmo perfil (`full` 0/10; `lora` 7/10 e 9/10), com divergência nas mesmas posições das respostas. Os prompts (tokens de entrada) são idênticos. Conclusão: diferenças de ruído numérico, não de código. As extrações dos experimentos usam o vLLM (`lbds-extrair`), que é reprodutível.
+
+### Fase 3 (30/11/2026, `main` do `llms`, sem commit)
+- Removidos de `src/`: os 21 `treinar*.py`, `util_tiktoken.py`, `teste_ambiente.py` e os `treinar*.md` (26 arquivos). Ficam `util_ckan.py`, `util_ckan.md`, `requirements*.txt`, `README.md`, `README_lb-ds.md` e este plano. Nenhum script de experimento importava esses módulos (só o `summa_qualifica`, histórico).
+- 16 scripts shell: `python -m lbds treinar`, checagem `import lbds` e registro de `lbds.versao_completa()` no log; `SRC_DIR` removido onde ficou sem uso (`bash -n` em todos).
+- 105 YAMLs (summa, pubmed, semclinbr, puil): só linhas de comentário — `# Executar com: lbds-treinar ...`, `lbds-extrair --revisar ./saida` nos `06_compara_todos.yaml`, `(lbds/treinamento/config.py)` nas dicas do semclinbr e `docs/treinamento_unfreeze_fusao.md do lb-ds` nos summa d21–d23. Conferido pelo diff: nenhuma linha de configuração mudou.
+- `treinos/graficos.md` (summa, pubmed, semclinbr) e `README_PASSO_A_PASSO.md`: `lbds-treinar --consolidar-graficos`.
+- Notebooks: `puil_mini_colab.ipynb` (`lbds-treinar`, `lbds-ambiente --extras treino`, links para `docs/treinamento.md` do lb-ds) e `summa_dataset_sem_prompt.ipynb` (`from lbds.treinamento.tiktoken_utils import UtilTikToken`, sem `sys.path`). Células não reexecutadas.
+- `src2/_job_cuda_teste.sh` e `_job_cuda_flash.sh`: `python -m lbds ambiente --extras treino`.
+- Documentação: `README.md`, `src/README.md` (tabela de módulos movidos com o treino), `src/README_lb-ds.md` (comandos antigos → novos, verificação da migração do treino, diferenças, servidores), `experimentos/README.md`, `README_PASSO_A_PASSO.md`, `INFORMACOES_TREINAMENTO.md`, `README_filtros.md`, READMEs do pubmed e do puil, `semclinbr-experimento/04_treinar__resumo.md`, `.env_template` e comentários de `tabela_experimentos.py` e dos `requirements*.txt`.
+- Teste no puil: `python -m lbds treinar --datasets 04_treinar_puil_lora_etapas.yaml` (forma usada pelos jobs) gera o relatório e registra a versão do lb-ds.
+- Pendente para a Fase 4: os requirements ainda fixam `lb-ds==0.1.1`, que não tem `lbds-treinar`. Até a 0.2.0, ambientes instalados pelos requirements (servidor, Colab) precisam do lb-ds da branch `feat/treinamento`.
 

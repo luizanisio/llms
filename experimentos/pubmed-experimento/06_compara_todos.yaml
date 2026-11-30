@@ -21,7 +21,7 @@
 # Executar com: lbds-comparar --config 06_compara_todos.yaml --estatisticas
 # ==========================================================================
 # Para revisar as saídas antes da comparação:
-# python ../../src/treinar_revisar_saidas.py ./saida
+# lbds-extrair --revisar ./saida
 # ==========================================================================
 
 # --- Miscelânea ---

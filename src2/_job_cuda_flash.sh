@@ -60,6 +60,6 @@ echo "2. Flash"
 TMPDIR=/var/tmp TORCH_CUDA_ARCH_LIST="9.0" MAX_JOBS=2 pip install flash-attn --no-build-isolation --no-deps --force-reinstall
 
 echo "3. Teste"
-python /students/luiz.abatitucci/llms/src/teste_ambiente.py
+python -m lbds ambiente --extras treino
 
 echo "=== Job de Instalação Finalizado: $(date) ==="

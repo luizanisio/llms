@@ -1,6 +1,6 @@
-# Regrar os gráficos e consolidar na pasta treino/graficos com o prefixo de cada protocolo
-> pasta treinos
-python ../../../src/treinar_consolidar_graficos.py 
+# Regerar os gráficos e consolidar na pasta treinos/graficos com o prefixo de cada protocolo
+> pasta treinos ou pasta do experimento
+lbds-treinar --consolidar-graficos
 
-> pasta experimento
-python ../../src/treinar_consolidar_graficos.py 
+> de qualquer pasta
+lbds-treinar --consolidar-graficos <pasta do experimento ou treinos/>

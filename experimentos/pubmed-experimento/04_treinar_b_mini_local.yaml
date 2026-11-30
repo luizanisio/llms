@@ -1,4 +1,4 @@
-# Executar com: python ../../src/treinar.py --treinar 04_treinar_b_mini_local.yaml
+# Executar com: lbds-treinar --treinar 04_treinar_b_mini_local.yaml
 
 # ==========================================================================
 # CONFIGURAÇÃO DE TREINAMENTO - Qwen 2.5 1.5B (Direto / sem Curriculum)

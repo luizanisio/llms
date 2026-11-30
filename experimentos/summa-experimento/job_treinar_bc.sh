@@ -51,12 +51,15 @@ echo "=== Iniciando job: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Python   : $(which python)"
+# Falha cedo se o lb-ds não estiver instalado neste ambiente
+python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
+echo "lb-ds    : $(python -c 'import lbds; print(lbds.versao_completa())')"
 echo "GPU info :"
 nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv,noheader 2>/dev/null || echo "nvidia-smi indisponível"
 echo "==============================="
 
-python /students/luiz.abatitucci/llms/src/treinar.py --treinar /students/luiz.abatitucci/llms/experimentos/summa-experimento/04_treinar_b.yaml
+python -m lbds treinar --treinar /students/luiz.abatitucci/llms/experimentos/summa-experimento/04_treinar_b.yaml
 
-python /students/luiz.abatitucci/llms/src/treinar.py --treinar /students/luiz.abatitucci/llms/experimentos/summa-experimento/04_treinar_c.yaml
+python -m lbds treinar --treinar /students/luiz.abatitucci/llms/experimentos/summa-experimento/04_treinar_c.yaml
 
 echo "=== Job finalizado: $(date) ==="

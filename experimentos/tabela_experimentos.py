@@ -57,7 +57,7 @@ IDS_PROTOCOLOS = [
     'd1a', 'd1b',
 ]
 
-# Espelha o comportamento ATUAL de treinar_util.py: fora da FUSÃO, o
+# Espelha o comportamento ATUAL de lbds.treinamento.config: fora da FUSÃO, o
 # learning_rate/pace_epochs da 1ª etapa treinável sobrescreve o global e vira o
 # fallback das etapas que não definem o seu. Quando o bug for corrigido no
 # treinador, mude para False — a conferência com o jsonl passará a acusar os

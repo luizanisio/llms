@@ -19,7 +19,6 @@ SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
 cd "$SCRIPT_DIR"
 
 BASE_DIR="$SCRIPT_DIR"
-SRC_DIR="$(dirname "$(dirname "$BASE_DIR")")/src"
 
 # Resolver possível erro de I/O no Triton cache
 export TRITON_CACHE_DIR="/tmp/triton_cache_$$"
@@ -28,7 +27,6 @@ echo "=== Iniciando _treinar_tudo.sh: $(date) ==="
 echo "Host     : $(hostname)"
 echo "Pasta    : $SCRIPT_DIR"
 echo "Base     : $BASE_DIR"
-echo "SRC      : $SRC_DIR"
 echo "Python   : $(which python)"
 # Falha cedo se o lb-ds não estiver instalado neste ambiente
 python -c "import lbds" || { echo "ERRO: lb-ds não instalado em $(which python)"; exit 1; }
@@ -112,7 +110,7 @@ for PROTOCOL in "${PROTOCOLS[@]}"; do
     echo "=> Arquivo $LOSS_FILE não encontrado. Iniciando treinamento..."
     echo "=> Início: $(date)"
 
-    if python "$SRC_DIR/treinar.py" --treinar "$BASE_DIR/$CONFIG"; then
+    if python -m lbds treinar --treinar "$BASE_DIR/$CONFIG"; then
       echo "=> Treinamento concluído com sucesso: $(date)"
       TREINO_OK=$((TREINO_OK + 1))
     else
