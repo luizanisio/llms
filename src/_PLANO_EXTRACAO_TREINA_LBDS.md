@@ -1,7 +1,7 @@
 # Plano de Extração do Pipeline de Treinamento para o Pacote `lb-ds`
 
 > **Versão alvo do pacote:** `lb-ds` `0.2.0`  
-> **Status:** Planejamento (nenhuma alteração aplicada)  
+> **Status:** Fases 0 a 2 concluídas (30/11/2026) na branch `feat/treinamento` do `lb-ds` (sem commit); próximas: commit, Fase 3 (`llms`) e Fase 4 (release 0.2.0). Ver a Seção 9.  
 > **Objetivo:** Incorporar o pipeline genérico de treinamento (`src/treinar*.py` + `src/util_tiktoken.py` + documentação de treino) ao pacote [`lb-ds`](https://github.com/luizanisio/lb-ds), consolidando um artefato único e versionado para a dissertação e o artigo, enquanto o repositório `llms` permanece como a instanciação reproduzível dos experimentos (YAMLs, preparo dos corpora — incluindo `util_ckan.py` —, scripts de análise específicos e resultados).
 
 ---
@@ -153,6 +153,7 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - Saída de `python ../../src/treinar_avaliar.py --info` em 1 YAML de referência.
    - Saída de `python ../../src/treinar.py --graficos` numa **cópia** de um treino do `puil-mini-experimento` (o comando regrava os PNGs na pasta do treino).
    - `eval_loss` dos quatro testes do puil-mini (0.5B) em **duas rodadas** na RTX 3060 (a do passo 1 vale como a primeira). A diferença entre elas mede o ruído da GPU e define a tolerância da paridade na Fase 2.
+   - **Resultado (30/11/2026):** baseline em `experimentos/puil-mini-experimento/treinos_local/_baseline_pre_lbds_treino/` (fora do git; `RESUMO_BASELINE.md` e o script `baseline_fase0.sh`). `full` e `lora_full` repetiram o `eval_loss` exato; `lora` e `lora_etapas` (LoRA em 4 bits) variaram até 0.006 no melhor `eval_loss` e até 0.012 por avaliação. Tolerância adotada: `full` e `lora_full` idênticos; `lora` e `lora_etapas` com |Δ best| ≤ 0.01 e |Δ| por avaliação ≤ 0.02. Os PNGs de `--graficos` têm o mesmo md5 em duas execuções.
 
 ### Fase 1 — Incorporação no Repositório `lb-ds` (branch `feat/treinamento`)
 > **Antes de trocar de branch:** o env `lbds` usa o `lb-ds` em modo editável (`/mnt/d/wsl_dev/lb-ds`), então qualquer `lbds-comparar` local passa a rodar o código da branch. Esperar o fim das comparações locais com a `0.1.1` ou movê-las para o servidor, com `lb-ds==0.1.1` do PyPI.
@@ -188,7 +189,9 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
    - cabeçalhos de `04_treinar_*.yaml` (`# Executar com: lbds-treinar --treinar ...`);
    - cabeçalhos de `06_compara_todos.yaml` (`python ../../src/treinar_revisar_saidas.py ./saida` → `lbds-extrair --revisar ./saida`);
    - `treinos/graficos.md` (summa, pubmed, semclinbr) e `experimentos/README_PASSO_A_PASSO.md` (`python ../../src/treinar_consolidar_graficos.py` → `lbds-treinar --consolidar-graficos`).
-4. Atualizar o notebook `experimentos/puil-mini-experimento/puil_mini_colab.ipynb`: `python src/teste_ambiente.py` → `lbds-ambiente` e `python ../../src/treinar.py` → `lbds-treinar`.
+4. Atualizar o notebook `experimentos/puil-mini-experimento/puil_mini_colab.ipynb`: `python src/teste_ambiente.py` → `lbds-ambiente --extras treino` e `python ../../src/treinar.py` → `lbds-treinar`.
+   - `experimentos/summa-experimento/summa_dataset_sem_prompt.ipynb` importa `UtilTikToken` de `src/util_tiktoken.py` (via `sys.path`): trocar por `from lbds.treinamento.tiktoken_utils import UtilTikToken`.
+   - Antes de usar `lbds-treinar --consolidar-graficos` no `puil-mini-experimento/treinos_local/`, remover as cópias `_bkp_*` e `_teste_renomeacao_*` e as pastas do 1.5B: elas repetem os protocolos `(puil_*)` e a consolidação para com erro (comportamento esperado da decisão 3).
 5. Trocar `python .../src/teste_ambiente.py` por `lbds-ambiente` em `src2/_job_cuda_teste.sh`, `src2/_job_cuda_flash.sh` e na descrição deles em `src2/README.md`.
 6. Atualizar toda a documentação do `llms` (citações de `treinar_avaliar.py` passam a `lbds-predizer`):
    - `README.md`, `src/README.md`, `src/README_lb-ds.md` (incluindo tabela de verificação de paridade do treinamento)
@@ -226,3 +229,39 @@ Auditoria dos pontos que hoje quebram o uso leve ou executam efeitos colaterais 
 - [ ] `lbds-ambiente` cobre o perfil de treino do `teste_ambiente.py`.
 - [ ] Todos os `job_treinar_*.sh`, YAMLs, notebooks e READMEs do `llms` atualizados e sem referências quebradas a `src/treinar*.py` e `src/teste_ambiente.py` (exceto `experimentos/summa_qualifica/`, histórico; ver Seção 2.3).
 - [ ] `lb-ds==0.2.0` publicado no PyPI, fixado em `llms/src/requirements.txt` e validado em ambiente limpo.
+
+---
+
+## 9. Registro da Execução
+
+### Fase 0 (30/11/2026)
+- Tag `pre-lbds-treino` criada localmente em `f558c94` (anotada; falta o push).
+- Baseline coletado (ver o resultado na Fase 0, passo 4).
+
+### Fase 1 (30/11/2026, branch `feat/treinamento` do `lb-ds`, sem commit)
+- Módulos copiados para `lbds/treinamento/` com os nomes da Seção 2.1 (`util_tiktoken.py` → `lbds/treinamento/tiktoken_utils.py`), `treinar_revisar_saidas.py` → `lbds/extracao/revisar_saidas.py` e `treinar_consolidar_graficos.py` → `lbds/treinamento/consolidar_graficos.py`. Imports reescritos para `lbds.treinamento.*`.
+- `lbds/treinamento/cli.py` (`lbds-treinar`) reúne o antigo `_cli()` do `treinar.py`, a CLI do `treinar_util.py` e a consolidação. Ações: `--treinar`, `--reset`, `--datasets`, `--dicas`, `--graficos`, `--consolidar-graficos [PASTA]`, `--validar`, `--corrigir` (antigo `--interativo` do `treinar_util.py`) e `--criar-exemplo`. `--dicas` sozinho agora encerra (antes caía no menu interativo).
+- `lbds-predizer` (`avaliar.main`) ganhou `--engine {hf,vllm,ollama}`, que substitui o `__main__` de teste do `treinar_realizar_predicoes.py` (`--engine vllm --predict`, citado no `treinar.md`). Os demais `__main__` de teste (`monitor`, `tiktoken_utils`, `datasets_relatorio`, `config`) foram removidos.
+- Imports pesados: o motor (`trainer.py`) chama `exigir_stack_treino()` (em `lbds/treinamento/__init__.py`) e lança `ImportError` com instruções; `actions`, `avaliar` e `export` importam o `torch` dentro das funções; o `tiktoken_utils` importa o `transformers` só ao carregar um tokenizador. O patch do TRL virou `_aplicar_patch_trl_liger()`, chamado antes de instanciar o `SFTTrainer`.
+- `.env` pela busca padrão das CLIs (`--env`, pasta do YAML, CWD); `sys.path.insert` removidos; cache do tiktoken por `TIKTOKEN_CACHE_DIR` ou `./tiktoken_cache`.
+- Versão registrada no log do treino (`lb-ds`, `torch`, `transformers`, `trl`, `peft`) e no rodapé do `RESUMO_TREINO.md` ("Gerado automaticamente por lbds-treinar (lb-ds X)").
+- Entry points `lbds-treinar` e `lbds-predizer`, subcomandos `treinar` e `predizer` em `python -m lbds`, `lbds-extrair --revisar [CAMINHO] [--detalhes]`.
+- Extra `[treino]` (sem torch, vLLM, flash-attn e liger-kernel) e `lbds-ambiente --extras treino`: pacotes do extra, torch implícito, liger-kernel/flash-attn/triton como recomendados (aviso, não erro), GPU com memória e compute capability, backends SDPA e variáveis do treino.
+- Documentação: `docs/treinamento.md`, `docs/treinamento_unfreeze_fusao.md`, `docs/treinamento_ollama.md`, índice em `docs/README.md` e README do pacote.
+
+### Fase 2 (30/11/2026, parcial)
+- Paridade na RTX 3060 com `lbds-treinar`/`lbds-predizer` (`_paridade_lbds_treino/` ao lado do baseline; scripts `paridade_fase2.sh` e `comparar_paridade.py` na pasta do baseline):
+  - `--datasets` (summa d21, pubmed d18, semclinbr d12, puil lora_etapas): relatório e console idênticos ao baseline.
+  - `--info`: idêntico, exceto as leituras de CPU/RAM do momento. `--graficos`: PNGs com o mesmo md5.
+  - Treinos: `full` e `lora_full` com `eval_loss` idêntico ao baseline em todas as avaliações; `lora_etapas` a 0.008 (r1) e 0.002 (r2); `lora` a 0.013 (r1) e 0.009 (r2). Nas três execuções do `lora` (r1, r2, lb-ds) a amplitude do melhor `eval_loss` é 0.0127, então para os testes em 4 bits a tolerância de 0.01 contra uma única rodada é apertada; sugestão: 0.02.
+  - Estrutura de arquivos idêntica. O `--reset` não apaga `treinamento/info.md` (deixado por um `--info` anterior), também no código antigo.
+- `lbds-extrair --revisar` reproduz console e `RESUMO_EXTRACOES.md` do `treinar_revisar_saidas.py` (só a hora difere).
+- Testes CPU-only: `tests/test_treinamento.py` (help e mensagem amigável sem o stack, ImportError no import do motor, consolidação de gráficos, `--revisar`, cache do tiktoken, YAML de exemplo e aviso de chave desconhecida na etapa), `test_import_leve.py` com os módulos de treino e `test_ambiente.py` com o extra `[treino]`. Suíte completa: 336 testes passando (sem os marcados `bert`).
+- Testes unitários (`tests/test_treinamento_unidades.py`, mini-experimento sintético no formato do puil): etapas com `dataset_filtro`, `carregar_divisao_completa`, `verificar_eval_global_necessario`, mensagens com template, `--datasets` e `--graficos` de ponta a ponta sem o stack de treino, `CurriculumTracker` (retomada e conclusão), fusão (config, validação, gating com modelo falso, hash/resume, dataset fundido), histórico e template do Ollama. Suíte completa: 358 testes passando (sem `bert`).
+- `--consolidar-graficos` ignora as pastas `(merged_*)`/`(export_*)` do `lbds-predizer --merge`, que copiam o `treinamento/` do treino de origem (senão duplicariam os gráficos ou acusariam o protocolo `merged_16bit` repetido).
+- Achado anterior à migração: `CurriculumTracker.marcar_falha()` apaga os offsets acumulados (épocas, instâncias, tokens) na retomada após falha em etapa ≥ 1. Só contabilidade; nenhum experimento afetado. Detalhes e correção proposta em `lb-ds/TODO_CORRECAO_RETOMADA.md` (fora do git), para depois da paridade.
+- Predição e merge (`_baseline_pre_lbds_treino/paridade_predicao.sh` e `comparar_predicao.py`): HF no `full` e no `lora`, vLLM no `lora` e merge 16 bits do `lora` e do `full`, código antigo × `lbds-predizer`, com uma rodada extra do HF no `lora` (4 bits) para medir o ruído. Resultado:
+  - **vLLM** (`--predict --engine vllm`, LoRA): 10/10 respostas idênticas.
+  - **Merge 16 bits** (`--merge --quant 16bit`): `.safetensors` idênticos byte a byte no `lora` (merged) e no `full` (export). O `Modelfile` só muda na referência à documentação (`docs/treinamento_ollama.md`).
+  - **HF greedy** (`--predict`): a geração HF não é reprodutível nem no código antigo. No `full` (bf16, SDPA, Liger), duas execuções do código antigo não repetem nenhuma das 10 respostas; no `lora` (4 bits), repetem 8 de 10. Antigo × lbds tem o mesmo perfil (`full` 0/10; `lora` 7/10 e 9/10), com divergência nas mesmas posições das respostas. Os prompts (tokens de entrada) são idênticos. Conclusão: diferenças de ruído numérico, não de código. As extrações dos experimentos usam o vLLM (`lbds-extrair`), que é reprodutível.
+
