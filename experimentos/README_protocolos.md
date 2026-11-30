@@ -17,7 +17,7 @@ respondem a cada pergunta de pesquisa e o que limita cada contraste.
 | ⚖️ **Summa** | Extração de metadados jurídicos de acórdãos do STJ (textos longos, contexto 32k) | Qwen2.5-7B-Instruct | Professor Qwen3-235B-A22B-2507 (destilação) | Experimento principal; único com conjunto out-of-time (fold 12, 2026) e juiz LLM |
 | 🩺 **PubMed** | Extração das seções (Background, Objective, Methods, Results, Conclusions) e metadados de abstracts do PubMed 20k RCT | Qwen2.5-1.5B-Instruct | Gold do dataset | Generalização para outro domínio, idioma e porte de modelo |
 | 🏥 **SemClinBr** | NER + RE clínico em notas pt-br (Oliveira et al., 2022) | Qwen2.5-7B-Instruct | Gold humano | Generalização com corpus pequeno (697 docs de treino) e comparação externa (CRF, BioBERTpt) |
-| 🔬 **Puil-Mini** | Extração simples (contexto 256 tokens) | Qwen2.5-1.5B-Instruct | — | Validação local da máquina de estados do código (troca QLoRA↔Full, recargas, fusão) em GPU de 12 GB |
+| 🔬 **Puil-Mini** | Extração simples (contexto 256 tokens) | Qwen2.5-0.5B-Instruct | — | Validação local da máquina de estados do código (troca QLoRA↔Full, recargas, fusão) em GPU de 12 GB |
 | 📝 **Summa-Qualifica** | Versão preliminar do Summa | — | — | Referência histórica da qualificação |
 
 Summa, PubMed e SemClinBr executam a **mesma malha de 31 protocolos treinados** (`b`, `b16`,

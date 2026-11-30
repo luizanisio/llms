@@ -28,7 +28,7 @@ misc:
 
 # --- Modelo ---
 modelo:
-  caminho: "Qwen2.5-1.5B-Instruct(puil_lora_full)"
+  caminho: "Qwen2.5-0.5B-Instruct(puil_lora_full)"
   lora: ""
 
 # --- Configuração do vLLM ---

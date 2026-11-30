@@ -30,11 +30,11 @@ tag a clonar. O mesmo notebook roda fora do Colab, num ambiente já preparado co
 > ⚠️ **Antes de começar:** Certifique-se de ter configurado o ambiente Python e as bibliotecas (PyTorch, vLLM, Flash-Attention, etc.).  
 👉 **Leia as instruções completas no arquivo central: [experimentos/README.md](../README.md)**
 
-**Modelo base.** Os YAMLs procuram o `Qwen2.5-1.5B-Instruct` em cada pasta de `misc.pastas_modelos`,
+**Modelo base.** Os YAMLs procuram o `Qwen2.5-0.5B-Instruct` em cada pasta de `misc.pastas_modelos`,
 na ordem, e usam a primeira que contém o modelo. A última opção é `llms/_models/`. Para baixá-lo
-ali (a partir da raiz `llms/`):
+ali (a partir da raiz `llms/`, ~1 GB):
 ```bash
-python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models
+python _models/baixar.py --modelo Qwen/Qwen2.5-0.5B-Instruct --pasta _models
 ```
 
 ### 2. Preparação do Dataset

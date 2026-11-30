@@ -10,7 +10,7 @@
 #            1 época por etapa · seq 256 · r=8, α=32 · validação: 10 registros
 # Nome     : histórico — a ordem efetiva é Full → LoRA → LoRA (o inverso do d6), sem critério de
 #            dificuldade. As etapas 2 e 3 compartilham o alias "completo".
-# Saída    : treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_full) — modelo completo (LoRA mesclado)
+# Saída    : treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_full) — modelo completo (LoRA mesclado)
 #            → extração: 05_extracao_treino_puil_lora_full.yaml
 # Esperado : melhor eval_loss por etapa = 3.2405 → 3.4433 → 3.4523 (RESUMO: 3.452273) · ~7 min
 #            · pico de ~11,6 GB reservados na etapa Full. Igual ao treino de 05/07 com TRL 1.0.0.
@@ -30,7 +30,7 @@ misc:
   - /students/luiz.abatitucci/models
   - /mnt/d/wsl_ollama/hf-models
   - /opt/app-root/src/luiz/llms/_models
-  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models)
+  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-0.5B-Instruct --pasta _models)
 
 curriculum:
   saida:
@@ -79,10 +79,10 @@ curriculum:
     learning_rate: 2e-05
 
 modelo:
-  base_model_name: Qwen2.5-1.5B-Instruct
-  saida: treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_full)
-  ollama: Qwen2.5-1.5B-Instruct(puil_lora_full):latest
-  ollama_base: qwen2.5:1.5b
+  base_model_name: Qwen2.5-0.5B-Instruct
+  saida: treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_full)
+  ollama: Qwen2.5-0.5B-Instruct(puil_lora_full):latest
+  ollama_base: qwen2.5:0.5b
   ollama_url:
 
 treinamento:

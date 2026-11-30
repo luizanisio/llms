@@ -54,8 +54,9 @@ Todos usam `bitsandbytes==0.49.2` e runtime CUDA 12.8. A GPU de cada treino est�
 O `src/requirements.txt` segue o stack da H100/H200 (`trl==1.7.0`). A partir do TRL 1.7, o
 `loss_type` padrão do `SFTTrainer` passou de `nll` para `chunked_nll` (mesma matemática, outro
 perfil de memória; ver [Solução de Problemas](#-solução-de-problemas-comuns)). Em 29/11/2026, o
-Full FT do `puil-mini-experimento` foi reproduzido na RTX 3060 com esse stack (Python 3.13.18,
-`loss_type: nll`): o `eval_loss` foi idêntico ao do treino de 04/07/2026 com TRL 1.0.0.
+Full FT do `puil-mini-experimento`, então com o Qwen2.5-1.5B-Instruct, foi reproduzido na RTX 3060
+com esse stack (Python 3.13.18, `loss_type: nll`): o `eval_loss` foi idêntico ao do treino de
+04/07/2026 com TRL 1.0.0.
 
 ### Passo 0: Preparar o CUDA Toolkit (se `nvcc` não for encontrado)
 

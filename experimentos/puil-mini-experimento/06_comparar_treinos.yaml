@@ -100,20 +100,20 @@ modelos_comparacao:
     rotulo: "puil_full"
     ativo: true
     # pasta com os dados de treinamento para comparação de loss
-    pasta_treinamento: "treinos_local/Qwen2.5-1.5B-Instruct(puil_full)/treinamento"
+    pasta_treinamento: "treinos_local/Qwen2.5-0.5B-Instruct(puil_full)/treinamento"
   - arquivo: "saidas/saida_puil_lora.parquet"
     rotulo: "puil_lora"
     ativo: true
     # pasta com os dados de treinamento para comparação de loss
-    pasta_treinamento: "treinos_local/Qwen2.5-1.5B-Instruct(puil_lora)/treinamento"
+    pasta_treinamento: "treinos_local/Qwen2.5-0.5B-Instruct(puil_lora)/treinamento"
   - arquivo: "saidas/saida_puil_lora_full.parquet"
     rotulo: "puil_lora_full"
     ativo: true
-    pasta_treinamento: "treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_full)/treinamento"
+    pasta_treinamento: "treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_full)/treinamento"
   - arquivo: "saidas/saida_puil_lora_etapas.parquet"
     rotulo: "puil_lora_etapas"
     ativo: true
-    pasta_treinamento: "treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_etapas)/treinamento"
+    pasta_treinamento: "treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_etapas)/treinamento"
 
 # ---- Configuração de Métricas e Campos ----
 configuracao_comparacao:

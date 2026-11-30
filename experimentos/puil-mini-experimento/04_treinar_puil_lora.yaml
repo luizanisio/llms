@@ -5,7 +5,7 @@
 #            SDPA com LoRA em bf16), recarga do melhor checkpoint e salvamento do adaptador.
 # Etapas   : 1 × LoRA 4b · divisao_puil.csv (80 treino / 10 validação)
 #            1 época · batch 1 × grad 8 · LR 2e-04 · seq 1024 · r=8, α=32 (padrão: sem bloco `lora:`)
-# Saída    : treinos_local/Qwen2.5-1.5B-Instruct(puil_lora) — só o adaptador
+# Saída    : treinos_local/Qwen2.5-0.5B-Instruct(puil_lora) — só o adaptador
 #            → extração: 05_extracao_treino_puil_lora.yaml (base + LoRA no vLLM)
 # Esperado : eval_loss (best) = 2.500638 no checkpoint-00010 · ~3 min · ~2,6 GB reservados
 #            (07/09/2026, com peft 0.18.1 + TRL 1.0.0: 2.505615).
@@ -25,7 +25,7 @@ misc:
   - /students/luiz.abatitucci/models
   - /mnt/d/wsl_ollama/hf-models
   - /opt/app-root/src/luiz/llms/_models
-  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models)
+  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-0.5B-Instruct --pasta _models)
 
 
 curriculum:
@@ -59,10 +59,10 @@ curriculum:
     learning_rate: 2e-04
 
 modelo:
-  base_model_name: Qwen2.5-1.5B-Instruct
-  saida: treinos_local/Qwen2.5-1.5B-Instruct(puil_lora)
-  ollama: Qwen2.5-1.5B-Instruct(puil_lora):latest
-  ollama_base: qwen2.5:1.5b
+  base_model_name: Qwen2.5-0.5B-Instruct
+  saida: treinos_local/Qwen2.5-0.5B-Instruct(puil_lora)
+  ollama: Qwen2.5-0.5B-Instruct(puil_lora):latest
+  ollama_base: qwen2.5:0.5b
   ollama_url:
 
 treinamento:

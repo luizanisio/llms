@@ -8,7 +8,7 @@
 #            → 10/11/13/14/13/11/8 registros de treino · 1 época por etapa · batch 2 × 8
 #            · LR 2e-05 (fusao.learning_rate) · r=8, α=32
 #            A ordem é por ID, não por dificuldade: testa o mecanismo, não o efeito do currículo.
-# Saída    : treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_etapas) — só o adaptador
+# Saída    : treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_etapas) — só o adaptador
 #            → extração: 05_extracao_treino_puil_lora_etapas.yaml (base + LoRA no vLLM)
 # Esperado : eval_loss (best) = 3.383937 no checkpoint-00005 (global) · ~2 min · ~3 GB reservados
 #            (07/09/2026, com peft 0.18.1 + TRL 1.0.0: 3.383117).
@@ -28,7 +28,7 @@ misc:
   - /students/luiz.abatitucci/models
   - /mnt/d/wsl_ollama/hf-models
   - /opt/app-root/src/luiz/llms/_models
-  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models)
+  - ../../_models     # fallback: llms/_models (python _models/baixar.py --modelo Qwen/Qwen2.5-0.5B-Instruct --pasta _models)
 
 curriculum:
   saida:
@@ -94,10 +94,10 @@ curriculum:
     pace_epochs: 1
 
 modelo:
-  base_model_name: Qwen2.5-1.5B-Instruct
-  saida: treinos_local/Qwen2.5-1.5B-Instruct(puil_lora_etapas)
-  ollama: Qwen2.5-1.5B-Instruct(puil_lora_etapas):latest
-  ollama_base: qwen2.5:1.5b
+  base_model_name: Qwen2.5-0.5B-Instruct
+  saida: treinos_local/Qwen2.5-0.5B-Instruct(puil_lora_etapas)
+  ollama: Qwen2.5-0.5B-Instruct(puil_lora_etapas):latest
+  ollama_base: qwen2.5:0.5b
   ollama_url:
 
 treinamento:

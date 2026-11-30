@@ -1,7 +1,7 @@
 # ==========================================================================
 # PUIL-MINI · EXTRAÇÃO puil_lora — predições do modelo de 04_treinar_puil_lora.yaml
 # ==========================================================================
-# Modelo   : Qwen2.5-1.5B-Instruct (base) + adaptador treinos_local/...(puil_lora)
+# Modelo   : Qwen2.5-0.5B-Instruct (base) + adaptador treinos_local/...(puil_lora)
 # Entrada  : dados/entrada_puil.csv (100 perguntas, de todas as divisões) + dados/prompt_puil.txt
 # Saída    : saidas/saida_puil_lora.parquet (texto livre) → 06_comparar_treinos.yaml
 # Motor    : vLLM em lote, temperatura 0.01. Itens já extraídos são pulados ao rodar de novo:
@@ -28,8 +28,8 @@ misc:
 
 # --- Modelo ---
 modelo:
-  caminho: "Qwen2.5-1.5B-Instruct"
-  lora: "treinos_local/Qwen2.5-1.5B-Instruct(puil_lora)"
+  caminho: "Qwen2.5-0.5B-Instruct"
+  lora: "treinos_local/Qwen2.5-0.5B-Instruct(puil_lora)"
 
 # --- Configuração do vLLM ---
 vllm:

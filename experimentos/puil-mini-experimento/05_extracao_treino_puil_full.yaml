@@ -1,7 +1,7 @@
 # ==========================================================================
 # PUIL-MINI · EXTRAÇÃO puil_full — predições do modelo de 04_treinar_puil_full.yaml
 # ==========================================================================
-# Modelo   : modelo completo treinos_local/Qwen2.5-1.5B-Instruct(puil_full)
+# Modelo   : modelo completo treinos_local/Qwen2.5-0.5B-Instruct(puil_full)
 # Entrada  : dados/entrada_puil.csv (100 perguntas, de todas as divisões) + dados/prompt_puil.txt
 # Saída    : saidas/saida_puil_full.parquet (texto livre) → 06_comparar_treinos.yaml
 # Motor    : vLLM em lote, temperatura 0.01. Itens já extraídos são pulados ao rodar de novo:
@@ -28,7 +28,7 @@ misc:
 
 # --- Modelo ---
 modelo:
-  caminho: "Qwen2.5-1.5B-Instruct(puil_full)"
+  caminho: "Qwen2.5-0.5B-Instruct(puil_full)"
   lora: ""
 
 # --- Configuração do vLLM ---
