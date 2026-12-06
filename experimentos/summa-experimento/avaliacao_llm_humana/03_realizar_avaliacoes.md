@@ -28,4 +28,4 @@ lbds-avaliar \
 lbds-avaliar \
   --grupos saida_nemo:llm saida_gpt:llm \
     saida_sabia5:llm saida_glm53f:llm saida_humana:humano \
-  --bayes --saida analise_parcial_2humanos    
+  --bayes --saida analise_humanos    
