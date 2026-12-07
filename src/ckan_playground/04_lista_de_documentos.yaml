@@ -1,0 +1,49 @@
+# ==========================================================================
+# Exemplo 4 — dataset de um experimento: lista de documentos + corte temporal
+# (mesma estrutura do experimentos/summa-experimento/01_extracao.yaml)
+# Executar a partir de src/ckan_playground:
+#   python ../util_ckan.py --config 04_lista_de_documentos.yaml --contar
+#   python ../util_ckan.py --config 04_lista_de_documentos.yaml
+# ==========================================================================
+config:
+  download_dir: "./downloads_stj"
+  atualizar_cache_e_mapas: true
+
+saida:
+  arquivo: "./saidas/04_lista_de_documentos.parquet"
+  colunas_ckan:
+    seq_documento_acordao: seq_documento_acordao
+    num_registro: num_registro
+    processo: processo
+    sg_classe: sg_classe
+    dt_publicacao: dt_publicacao
+    integra: integra
+  # Colunas trazidas do arquivo_origem (left join pela coluna de documentos)
+  colunas_origem:
+    grupo: grupo
+    fold: fold
+
+extracoes:
+  # Grupo 1: documentos listados em um CSV, preservando as colunas grupo e fold
+  - tipo: "integras"
+    incluir_texto: true
+    descartar_sem_integra: true
+    filtros:
+      arquivo_origem: "./documentos_exemplo.csv"
+      coluna_documentos: "seq_documento_acordao"
+      anos: [2024]                   # opcional: evita baixar os metadados de todos os anos
+    colunas_fixas:
+      - extracao: "$hoje"
+
+  # Grupo 2: corte temporal com valores fixos para as colunas que o CSV traria
+  - tipo: "integras"
+    incluir_texto: true
+    descartar_sem_integra: true
+    filtros:
+      datas: ["2024-08-22"]
+      classes: ["RHC"]
+      tipo_decisao: "acordao"
+    colunas_fixas:
+      - grupo: "novos"
+      - fold: 3
+      - extracao: "$hoje"

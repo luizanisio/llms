@@ -1,0 +1,22 @@
+# ==========================================================================
+# Exemplo 1 — íntegras de um processo
+# Executar a partir de src/ckan_playground:
+#   python ../util_ckan.py --config 01_um_processo.yaml --contar
+#   python ../util_ckan.py --config 01_um_processo.yaml
+#   python ../util_ckan.py --config 01_um_processo.yaml --view
+# ==========================================================================
+config:
+  download_dir: "./downloads_stj"     # cache compartilhada por todos os exemplos
+  atualizar_cache_e_mapas: true
+
+saida:
+  arquivo: "./saidas/01_um_processo.parquet"
+
+extracoes:
+  - tipo: "integras"
+    incluir_texto: true
+    filtros:
+      # anos limita o download dos metadados (sem ele são baixados os de todos os anos, ~520 MB)
+      anos: [2024]
+      # "classe número", número de registro (12 dígitos) ou [registro, data] / [registro, data, tipo]
+      processos: ["AREsp 2457016"]

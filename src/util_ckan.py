@@ -1,13 +1,23 @@
 # -*- coding: utf-8 -*-
 """
 Autor: Luiz Anísio
-Fonte: https://github.com/luizanisio/agent-orchestration-2026
+Fonte: https://github.com/luizanisio/llms/tree/main/src
 
 Descrição:
 -----------
-Utilitários CKAN para os notebooks do projeto JAMEX.
+Coletor do Portal de Dados Abertos do STJ (API CKAN).
 Centraliza listagem de recursos, download com cache, processamento de ZIPs
-e leitura de JSONs de espelhos e íntegras de acórdãos do STJ.
+e leitura de JSONs de espelhos e íntegras de acórdãos e decisões do STJ.
+Guia de uso: util_ckan.md; tutorial com exemplos: ckan_playground/README.md.
+
+CLI:
+----
+    python util_ckan.py --config extracao.yaml            # extrai e grava o arquivo de saída
+    python util_ckan.py --config extracao.yaml --contar   # só conta o que seria extraído
+    python util_ckan.py --config extracao.yaml --view     # exibe o arquivo já gerado
+    python util_ckan.py --assistente [extracao.yaml]      # cria o YAML respondendo perguntas
+    python util_ckan.py --info                            # estado da cache local
+    python util_ckan.py --consultar "REsp 2045705" 266239985 [--texto]
 
 Hierarquia de classes:
 -----------------------
@@ -59,19 +69,28 @@ Parâmetros comuns do construtor (UtilCkanBase):
     download_dir              : Path      — pasta raiz para cache (padrão: downloads_stj).
     timeout                   : int       — timeout HTTP em segundos (padrão: 600).
     atualizar_cache_e_mapas   : int|bool|None
-                                    — controla quando os caches e mapas são atualizados:
+                                    — controla quando os caches e mapas são atualizados (padrão: True):
                                       • None / False  → nunca baixa nada novo; usa exclusivamente o cache local.
                                       • True          → sempre baixa/atualiza; retenta recursos com erro.
                                       • int (minutos) → atualiza os mapas se o mais antigo tiver > N min;
                                                         recursos com erro (.info) são retentados individualmente
                                                         se o respectivo .info for mais antigo que N minutos.
-                                                        Padrão: 12 * 60 (12 horas).
                                     Estratégia de cache por recurso (zip/json):
-                                      • Arquivo existe com tamanho > 0  → usa cache (nunca re-baixa).
+                                      • Arquivo existe com tamanho > 0 e igual ao do CKAN → usa cache.
                                       • Arquivo ausente + .info presente → erro anterior; retenta conforme param.
                                       • Arquivo ausente + sem .info      → nunca tentado; baixa se permitido.
                                       • Falha no download                → cria/atualiza .info com detalhes.
                                     Independentemente, atualização é forçada se os arquivos de mapa não existirem.
+
+O que é baixado:
+----------------
+    • Metadados das íntegras (JSONs diários/mensais): só os dos anos de ``anos``/``datas``,
+      quando informados; sem esses filtros, todos (necessários para localizar processos/documentos).
+    • ZIPs das íntegras: só os que contêm os documentos selecionados, no momento em que
+      os textos são pedidos (obter_integras / gerar_dataset_*).
+    • Espelhos: todos os meses dos órgãos selecionados. Os arquivos mensais de espelhos
+      são organizados pelo mês de inclusão, não pelo de publicação (há atrasos de vários
+      meses), por isso o download não é filtrado por ano.
 
 Parâmetros adicionais de UtilCkan:
 -----------------------------------
@@ -79,16 +98,24 @@ Parâmetros adicionais de UtilCkan:
     orgaos  : list[str] | None — siglas dos órgãos (ex: ['T5', 'S3']). None = todos.
 """
 
+import gc
 import json
 import re
 import os
+import sys
+import unicodedata
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 import requests
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
 
 # ─── Constantes de datasets ──────────────────────────────────────────────────
 
@@ -176,7 +203,6 @@ def _extrair_data_pub_integra(valor) -> str:
     # Tenta como epoch-ms
     try:
         ts = int(valor) / 1000
-        from datetime import timezone
         return datetime.fromtimestamp(ts, tz=timezone.utc).strftime('%Y%m%d')
     except (ValueError, TypeError, OSError):
         return ''
@@ -185,6 +211,57 @@ def _extrair_data_pub_integra(valor) -> str:
 def _gerar_id_mapa(num_registro: str, data_pub_yyyymmdd: str, tipo_decisao: str) -> str:
     """Gera a chave composta que liga espelhos a íntegras."""
     return f'{num_registro}.{data_pub_yyyymmdd}.{tipo_decisao.upper().strip()}'
+
+
+def _caminho_exibicao(caminho) -> str:
+    """Caminho relativo à pasta atual, para mensagens (não expõe o caminho absoluto da máquina)."""
+    try:
+        return os.path.relpath(caminho)
+    except ValueError:   # outro drive no Windows
+        return str(caminho)
+
+
+def _sem_acentos_minusculo(valor) -> str:
+    """Remove acentos e converte para minúsculas ('ACÓRDÃO' → 'acordao')."""
+    if valor is None or (isinstance(valor, float) and valor != valor):
+        return ''
+    return unicodedata.normalize('NFKD', str(valor)).encode('ASCII', 'ignore').decode('utf-8').strip().lower()
+
+
+# 'primeira turma' → 'T1', a partir dos nomes dos datasets ('espelhos-de-acordaos-primeira-turma')
+_SIGLA_POR_ORGAO = {
+    dataset.removeprefix('espelhos-de-acordaos-').replace('-', ' '): sigla
+    for sigla, dataset in DATASETS_ESPELHOS_PADRAO
+}
+
+
+def _sigla_orgao(nome_orgao) -> str:
+    """Sigla do órgão julgador pelo nome ('PRIMEIRA SEÇÃO' → 'S1'); '' se não reconhecido."""
+    return _SIGLA_POR_ORGAO.get(' '.join(_sem_acentos_minusculo(nome_orgao).split()), '')
+
+
+def _normalizar_processo(valor) -> str:
+    """Padroniza 'REsp  2045705 ' → 'RESP 2045705' (maiúsculas, espaços simples)."""
+    return ' '.join(str(valor or '').split()).upper()
+
+
+def _processo_espelho(sigla_classe: str, numero_processo: str) -> str:
+    """Monta 'classe número' a partir do espelho, usando a classe principal.
+
+    O espelho informa a classe completa ('AgInt no AREsp') e o número ('2340841');
+    o processo correspondente na íntegra é 'AREsp 2340841'.
+    """
+    sigla = str(sigla_classe or '').split()
+    numero = str(numero_processo or '').strip()
+    if not sigla or not numero:
+        return ''
+    return f'{sigla[-1]} {numero}'
+
+
+def _ano_do_nome_recurso(nome: str) -> str:
+    """Extrai o ano do primeiro bloco YYYYMM(DD) do nome ('metadados20240822.json' → '2024')."""
+    m = re.search(r'(\d{4})\d{2}', nome or '')
+    return m.group(1) if m else ''
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -217,7 +294,7 @@ class UtilCkanBase:
         download_dir: Path              = Path('downloads_stj'),
         base_url:     str               = CKAN_BASE_URL,
         timeout:      int               = 600,
-        atualizar_cache_e_mapas: bool = True,
+        atualizar_cache_e_mapas: bool | int | None = True,
     ):
         """Inicializa a infraestrutura comum.
 
@@ -225,11 +302,12 @@ class UtilCkanBase:
             anos: Anos de interesse (ex: {'2023', '2024'}).
             datas: Datas de publicação específicas. Aceita vários formatos:
                 'YYYYMMDD', 'YYYY-MM-DD', 'DD/MM/YYYY'. Ex: {'2023-06-01', '15/06/2023'}.
-            classes: Classes de processos (ex: {'AI', 'RE'}).
-            processos: Números de processo (ex: 'REsp 12345' ou '202512345678').
+            classes: Classes de processos (ex: {'AREsp', 'REsp'}). Casa com a palavra
+                inteira em qualquer posição da classe ('REsp' casa 'EDcl no REsp', não 'AREsp').
+            processos: Processos (ex: 'REsp 12345') ou números de registro (ex: '202512345678').
                 Aceita strings puras ou tuplas (processo, data_pub) ou (processo, data_pub, tipo).
             documentos: Sequências de documentos (ex: {123456}).
-            tipos_decisao: Tipo de decisão processual (ex: 'acordao').
+            tipos_decisao: Tipo de decisão, sem acentos e em minúsculas: 'acordao' ou 'decisao'.
             download_dir: Diretório raiz para cache.
             base_url: URL base do CKAN.
             timeout: Timeout HTTP em segundos.
@@ -255,26 +333,23 @@ class UtilCkanBase:
         self.processos = set()
         if processos:
             for p in processos:
-                if isinstance(p, str):
-                    self.processos.add(p.strip().upper())
-                elif isinstance(p, (tuple, list)):
+                if isinstance(p, (tuple, list)):
                     if len(p) == 2:
-                        self.processos.add((str(p[0]).strip().upper(), _padronizar_data_filtro(p[1])))
+                        self.processos.add((_normalizar_processo(p[0]), _padronizar_data_filtro(p[1])))
                     elif len(p) >= 3:
-                        self.processos.add((str(p[0]).strip().upper(), _padronizar_data_filtro(p[1]), str(p[2]).upper().strip()))
+                        self.processos.add((_normalizar_processo(p[0]), _padronizar_data_filtro(p[1]), _sem_acentos_minusculo(p[2])))
+                else:
+                    self.processos.add(_normalizar_processo(p))
 
-        self.documentos = {str(d).strip() for d in documentos} if documentos else None
+        # Documentos vindos de colunas float ('266239985.0') também casam
+        self.documentos = {re.sub(r'\.0$', '', str(d).strip()) for d in documentos} if documentos else None
 
         self.tipos_decisao = None
         if tipos_decisao:
-            import unicodedata
-            def _norm(s):
-                if not s or (isinstance(s, float) and s != s): return ""
-                return unicodedata.normalize('NFKD', str(s)).encode('ASCII', 'ignore').decode('utf-8').strip().lower()
             if isinstance(tipos_decisao, str):
-                self.tipos_decisao = {_norm(tipos_decisao)}
+                self.tipos_decisao = {_sem_acentos_minusculo(tipos_decisao)}
             else:
-                self.tipos_decisao = {_norm(td) for td in tipos_decisao}
+                self.tipos_decisao = {_sem_acentos_minusculo(td) for td in tipos_decisao}
 
         self.download_dir  = Path(download_dir)
         self.metadados_dir = self.download_dir / 'metadados_integras'
@@ -292,6 +367,10 @@ class UtilCkanBase:
 
         # Preserva o valor original para decisões por recurso individual
         self._param_cache = atualizar_cache_e_mapas
+        # Resultado de _resolver_atualizacao (definido pelas subclasses)
+        self.atualizar_cache_e_mapas = False
+        # Recursos ZIP do CKAN (nome → recurso), listados uma vez quando necessário
+        self._recursos_zip: Optional[dict[str, dict]] = None
 
     # ══════════════════════════════════════════════════════════════════════════
     # Filtros
@@ -336,39 +415,35 @@ class UtilCkanBase:
         return False
 
     def _passou_filtro_processo(
-        self, 
-        numero_registro: str, 
-        processo: str, 
-        sigla_classe: str = '',
+        self,
+        numero_registro: str,
+        processos: list[str] | str = (),
         data_publicacao: str = '',
         tipo_decisao: str = ''
     ) -> bool:
-        """Verifica se o processo ou o número de registro está entre os filtrados."""
+        """Verifica se o número de registro ou algum dos processos candidatos está entre os filtrados.
+
+        Args:
+            numero_registro: Número de registro (12 dígitos).
+            processos: Um ou mais textos 'classe número' que identificam o registro
+                (ex: 'AREsp 2340841' e 'AgInt no AREsp 2340841').
+            data_publicacao: Data de publicação (qualquer formato aceito pelos filtros).
+            tipo_decisao: Tipo de decisão ('ACÓRDÃO', 'Acórdão' ou 'acordao' são equivalentes).
+        """
         if not self.processos:
             return True
-            
-        reg = str(numero_registro).strip()
-        proc = str(processo).strip().upper()
-        if not proc and reg and sigla_classe:
-            proc = f"{sigla_classe} {reg}".strip().upper()
-            
-        data = _padronizar_data_filtro(data_publicacao) if data_publicacao else ""
-        tipo = str(tipo_decisao).upper().strip() if tipo_decisao else ""
-        
-        # O registro pode estar formatado em string, tupla(str, data) ou tupla(str, data, tipo)
-        match_reg = (
-            (reg in self.processos) or
-            ((reg, data) in self.processos) or
-            ((reg, data, tipo) in self.processos)
-        ) if reg else False
-        
-        match_proc = (
-            (proc in self.processos) or
-            ((proc, data) in self.processos) or
-            ((proc, data, tipo) in self.processos)
-        ) if proc else False
-        
-        return match_reg or match_proc
+        if isinstance(processos, str):
+            processos = [processos]
+
+        data = _padronizar_data_filtro(data_publicacao) if data_publicacao else ''
+        tipo = _sem_acentos_minusculo(tipo_decisao) if tipo_decisao else ''
+
+        # Cada filtro pode ser string, tupla (id, data) ou tupla (id, data, tipo)
+        candidatos = [str(numero_registro or '').strip()] + [_normalizar_processo(p) for p in processos]
+        for c in candidatos:
+            if c and (c in self.processos or (c, data) in self.processos or (c, data, tipo) in self.processos):
+                return True
+        return False
 
     def _passou_filtro_tipo_decisao(self, tipo_decisao: str) -> bool:
         """Verifica se o tipo_decisao (normalizado) está entre os filtrados."""
@@ -376,9 +451,25 @@ class UtilCkanBase:
             return True
         if not tipo_decisao:
             return False
-        import unicodedata
-        t = unicodedata.normalize('NFKD', str(tipo_decisao)).encode('ASCII', 'ignore').decode('utf-8').strip().lower()
-        return t in self.tipos_decisao
+        return _sem_acentos_minusculo(tipo_decisao) in self.tipos_decisao
+
+    def _passou_filtros_identificadores(self, id_mapa: str, reg: dict, seq_doc, processos: list[str]) -> bool:
+        """Filtros de identificadores com lógica OU: basta casar documento OU processo."""
+        if not self.documentos and not self.processos:
+            return True
+        if self.documentos and self._passou_filtro_documento(seq_doc, id_mapa):
+            return True
+        if self.processos and self._passou_filtro_processo(
+            reg.get('numero_registro', ''), processos,
+            reg.get('data_publicacao', ''), reg.get('tipo_decisao', ''),
+        ):
+            return True
+        return False
+
+    @staticmethod
+    def _passou_filtros_adicionais(reg: dict, filtros: Optional[dict]) -> bool:
+        """Filtros extras de igualdade exata por campo do mapa (consultar_mapa(filtros=...))."""
+        return not filtros or all(reg.get(k) == v for k, v in filtros.items())
 
     # ══════════════════════════════════════════════════════════════════════════
     # Duplicatas
@@ -386,13 +477,28 @@ class UtilCkanBase:
 
     def _registrar_duplicado(self, id_mapa: str, registro_novo: dict, registro_existente: dict, origem: str):
         """Registra uma duplicata detectada durante a indexação."""
-        entrada = {
+        self._adicionar_duplicado({
             'id_mapa': id_mapa,
             'origem': origem,
             'existente': registro_existente,
             'duplicado': registro_novo,
-        }
-        self.duplicados.setdefault(id_mapa, []).append(entrada)
+        })
+
+    @staticmethod
+    def _chave_duplicado(entrada: dict) -> tuple:
+        """Identifica a ocorrência pelo par (existente, duplicado), cada um por arquivo e documento."""
+        def doc(reg):
+            reg = reg or {}
+            return (reg.get('arquivo_espelho') or reg.get('arquivo_metadados'),
+                    str(reg.get('id_espelho') or reg.get('seq_documento') or ''))
+        return entrada.get('origem'), doc(entrada.get('existente')), doc(entrada.get('duplicado'))
+
+    def _adicionar_duplicado(self, entrada: dict):
+        """Guarda a ocorrência em self.duplicados, ignorando a que já estiver registrada."""
+        ocorrencias = self.duplicados.setdefault(entrada['id_mapa'], [])
+        chave = self._chave_duplicado(entrada)
+        if all(self._chave_duplicado(o) != chave for o in ocorrencias):
+            ocorrencias.append(entrada)
 
     def exportar_duplicados(self):
         """Exporta os duplicados em memória para arquivos JSON separados."""
@@ -424,6 +530,47 @@ class UtilCkanBase:
             ids = set(filtro)
         return {k: v for k, v in self.duplicados.items() if k in ids}
 
+    def diagnosticar_documentos(self, encontrados: set[str]) -> list[dict]:
+        """Explica por que documentos do filtro ``documentos`` ficaram fora do resultado.
+
+        Args:
+            encontrados: seq_documento (str) presentes no resultado.
+
+        Returns:
+            Lista de dicts {seq_documento, id_mapa, motivo}, um por documento ausente.
+        """
+        if not self.documentos:
+            return []
+        faltam = self.documentos - {str(e).strip() for e in encontrados}
+        if not faltam:
+            return []
+        no_mapa: dict[str, str] = {}
+        for id_mapa, reg in self._mapa_integras.items():
+            seq = str(reg.get('seq_documento') or '').strip()
+            if seq in faltam:
+                no_mapa[seq] = id_mapa
+        duplicado: dict[str, tuple[str, str]] = {}
+        for id_mapa, ocorrencias in self.duplicados.items():
+            for d in ocorrencias:
+                if d.get('origem') != 'integra':
+                    continue
+                seq = str((d.get('duplicado') or {}).get('seq_documento') or '').strip()
+                if seq in faltam and seq not in no_mapa:
+                    duplicado[seq] = (id_mapa, str((d.get('existente') or {}).get('seq_documento')))
+        resultado = []
+        for seq in sorted(faltam):
+            if seq in no_mapa:
+                resultado.append({'seq_documento': seq, 'id_mapa': no_mapa[seq],
+                                  'motivo': 'no mapa de íntegras, mas excluído pelos demais filtros (ou sem espelho)'})
+            elif seq in duplicado:
+                id_mapa, seq_mantido = duplicado[seq]
+                resultado.append({'seq_documento': seq, 'id_mapa': id_mapa,
+                                  'motivo': f'id_mapa duplicado; o mapa mantém o documento {seq_mantido}'})
+            else:
+                resultado.append({'seq_documento': seq, 'id_mapa': '',
+                                  'motivo': 'ausente no mapa de íntegras (metadados não baixados ou documento inexistente)'})
+        return resultado
+
     # ══════════════════════════════════════════════════════════════════════════
     # Mapa de íntegras — construção e persistência
     # ══════════════════════════════════════════════════════════════════════════
@@ -434,7 +581,10 @@ class UtilCkanBase:
             dados = json.loads(self._caminho_mapa_integras.read_text('utf-8'))
             self._mapa_integras = dados.get('mapa', {})
             for dup in dados.get('duplicados', []):
-                self.duplicados.setdefault(dup['id_mapa'], []).append(dup)
+                # Mapas antigos registravam como duplicata o mesmo documento repetido em outro metadado
+                if str((dup.get('existente') or {}).get('seq_documento')) == str((dup.get('duplicado') or {}).get('seq_documento')):
+                    continue
+                self._adicionar_duplicado(dup)
             print(f'  📋  Mapa íntegras carregado: {len(self._mapa_integras)} registros')
             if not (self.download_dir / 'mapa_integras_duplicados.json').exists():
                 self.exportar_duplicados()
@@ -455,13 +605,16 @@ class UtilCkanBase:
             caminho_dups = self._caminho_mapa_integras.with_name(self._caminho_mapa_integras.stem + '_duplicados.json')
             caminho_dups.write_text(json.dumps(dups, ensure_ascii=False, indent=2), encoding='utf-8')
 
-    def _atualizar_mapa_integras(self):
+    def _atualizar_mapa_integras(self, baixar: bool = True):
         """Indexa íntegras usando os JSONs de metadados publicados no CKAN.
 
         Os JSONs de metadados são recursos separados no dataset de íntegras
         (ex: metadados20240110.json). Não é necessário abrir os ZIPs para indexar.
         Cada metadado contém: seqDocumento, numeroRegistro, dataPublicacao (epoch ms),
         tipoDocumento. Com esses campos, geramos o id_mapa e mapeamos o ZIP/TXT.
+
+        Args:
+            baixar: Se False, não consulta o CKAN: só indexa os JSONs locais ainda não indexados.
         """
         from tqdm.auto import tqdm
 
@@ -475,8 +628,12 @@ class UtilCkanBase:
         jsons_locais = sorted(self.metadados_dir.glob('*.json'))
         novos_locais = [j for j in jsons_locais if j.name not in arquivos_indexados]
 
-        # Tenta listar recursos no CKAN para baixar novos metadados
-        recursos_meta = self._listar_recursos_metadados()
+        # Tenta listar recursos no CKAN para baixar novos metadados.
+        # Com anos/datas informados, baixa só os metadados desses anos.
+        recursos_meta = self._listar_recursos_metadados() if baixar else []
+        anos_meta = self._anos_dos_filtros()
+        if anos_meta:
+            recursos_meta = [r for r in recursos_meta if _ano_do_nome_recurso(r['name']) in anos_meta]
         if recursos_meta:
             para_baixar = []
             for r in recursos_meta:
@@ -508,7 +665,8 @@ class UtilCkanBase:
                 novos_locais = [j for j in jsons_locais if j.name not in arquivos_indexados]
 
         if not novos_locais:
-            print(f'  📋  Mapa íntegras já atualizado ({len(self._mapa_integras)} registros)')
+            if baixar:
+                print(f'  📋  Mapa íntegras já atualizado ({len(self._mapa_integras)} registros)')
             return
 
         # Montamos lookup de ZIPs disponíveis em cache para verificar
@@ -553,8 +711,11 @@ class UtilCkanBase:
                         'ministro':            ministro,
                     }
 
-                    if id_mapa in self._mapa_integras:
-                        self._registrar_duplicado(id_mapa, registro, self._mapa_integras[id_mapa], 'integra')
+                    existente = self._mapa_integras.get(id_mapa)
+                    if existente is not None:
+                        # O mesmo documento pode aparecer no metadado diário e no mensal: não é colisão
+                        if str(existente.get('seq_documento')) != str(seq_doc):
+                            self._registrar_duplicado(id_mapa, registro, existente, 'integra')
                     else:
                         self._mapa_integras[id_mapa] = registro
                         inseridos += 1
@@ -621,42 +782,89 @@ class UtilCkanBase:
             print(f'  ⚠️  Erro ao listar ZIPs: {e}')
         return recursos
 
-    def _deduzir_anos_pelos_filtros(self):
-        """Deduz anos faltantes através do mapa_integras, caso documentos ou processos sejam fornecidos."""
-        if self.anos:
-            return
-        if not self.documentos and not self.processos:
-            return
-        anos_descobertos = set()
-        for id_mapa, reg in self._mapa_integras.items():
-            if self.documentos and str(reg.get('seq_documento', '')).strip() in self.documentos:
-                anos_descobertos.add(reg.get('data_publicacao', '')[:4])
-            elif self.processos:
-                if self._passou_filtro_processo(
-                    numero_registro=reg.get('numero_registro', ''),
-                    processo=reg.get('processo', ''),
-                    sigla_classe='',
-                    data_publicacao=reg.get('data_publicacao', ''),
-                    tipo_decisao=reg.get('tipo_decisao', '')
-                ):
-                    anos_descobertos.add(reg.get('data_publicacao', '')[:4])
-        
-        anos_validos = {int(a) for a in anos_descobertos if isinstance(a, str) and a.isdigit() and len(a) == 4}
-        if anos_validos:
-            self.anos = anos_validos
-            print(f"  🔍  Anos deduzidos a partir do mapa de íntegras: {', '.join(sorted(str(a) for a in self.anos))}")
+    def _anos_dos_filtros(self) -> set[str]:
+        """Anos (str) informados diretamente nos filtros: ``anos`` e o ano de cada data de ``datas``."""
+        anos = {str(a) for a in self.anos} if self.anos else set()
+        if self.datas:
+            anos |= {d[:4] for d in self.datas if len(d) >= 4 and d[:4].isdigit()}
+        return anos
+
+    def _anos_fora_do_mapa(self) -> set[str]:
+        """Anos pedidos nos filtros (anos/datas) sem nenhum arquivo de metadados indexado no mapa."""
+        anos = self._anos_dos_filtros()
+        if not anos:
+            return set()
+        indexados = {v.get('arquivo_metadados') for v in self._mapa_integras.values()}
+        return anos - {_ano_do_nome_recurso(n) for n in indexados if n}
+
+    def _itens_com_integra(self) -> list[dict]:
+        """Itens filtrados que têm íntegra no mapa (com 'id_mapa' e 'arquivo_integra').
+
+        Implementado pelas subclasses, que sabem qual mapa é o principal.
+        """
+        raise NotImplementedError
 
     def baixar_integras(self):
-        """Baixa todos os ZIPs de íntegras necessários (conforme filtros)."""
+        """Baixa (ou revalida no CKAN) os ZIPs que contêm as íntegras dos itens filtrados.
+
+        Não é obrigatório chamar: obter_integras() e gerar_dataset_*() baixam os ZIPs
+        que faltarem no momento da extração, quando o download estiver permitido.
+        """
+        nomes = {i.get('arquivo_integra') for i in self._itens_com_integra() if i.get('arquivo_integra')}
+        self._garantir_zips(nomes, revalidar=True)
+
+    def _listar_zips_ckan(self) -> dict[str, dict]:
+        """Lista (uma única vez por instância) os ZIPs do dataset de íntegras: nome → recurso."""
+        if self._recursos_zip is None:
+            self._recursos_zip = {r['name']: r for r in self.listar_recursos_zip(anos=set())}
+        return self._recursos_zip
+
+    def _garantir_zips(self, nomes: set[str], revalidar: bool = False):
+        """Garante em cache os ZIPs de íntegras informados, baixando só os necessários.
+
+        Args:
+            nomes: Nomes dos ZIPs (ex: {'20240822.zip'}).
+            revalidar: Se True, confere também os ZIPs já em cache contra o tamanho e a
+                data de alteração publicados no CKAN (rebaixa os que mudaram).
+        """
         from tqdm.auto import tqdm
-        self._deduzir_anos_pelos_filtros()
-        recursos = self.listar_recursos_zip()
-        print(f'Baixando {len(recursos)} ZIP(s) de íntegras...')
-        for r in tqdm(recursos, desc='ZIPs'):
+        if not nomes:
+            return
+        faltantes = []
+        for n in sorted(nomes):
+            caminho = self.integras_dir / n
+            if not (caminho.is_file() and caminho.stat().st_size > 0):
+                faltantes.append(n)
+            elif not zipfile.is_zipfile(caminho):
+                # ZIP corrompido (download interrompido): rebaixa se permitido
+                print(f'  ⚠️  ZIP inválido em cache: {n}' + (' (será baixado novamente)' if self._param_cache else ''))
+                if self._param_cache:
+                    caminho.unlink()
+                    faltantes.append(n)
+        alvo = sorted(nomes) if revalidar else faltantes
+        if not alvo:
+            return
+        if not self._param_cache:
+            if faltantes:
+                print(f'  ⚠️  {len(faltantes)} ZIP(s) de íntegras fora do cache e download desabilitado '
+                      f'(atualizar_cache_e_mapas: false). Ex.: {", ".join(faltantes[:3])}')
+            return
+        recursos = self._listar_zips_ckan()
+        if not recursos:
+            print('  ⚠️  Não foi possível listar os ZIPs de íntegras no CKAN.')
+            return
+        print(f'  🔄  ZIPs de íntegras: {len(faltantes)} a baixar'
+              + (f', {len(alvo) - len(faltantes)} a conferir no CKAN' if revalidar else ''))
+        for nome in tqdm(alvo, desc='ZIPs'):
+            r = recursos.get(nome)
+            if not r:
+                print(f'  ⚠️  {nome}: não encontrado no CKAN')
+                continue
             try:
-                self._baixar(r['url'], r['name'], self.integras_dir, self._param_cache, size=r.get('size'), last_modified=r.get('last_modified'))
+                self._baixar(r['url'], r['name'], self.integras_dir, self._param_cache,
+                             size=r.get('size'), last_modified=r.get('last_modified'))
             except Exception as e:
-                print(f'  ⚠️  {r["name"]}: {e}')
+                print(f'  ⚠️  {nome}: {e}')
 
     def baixar_zip(self, recurso: dict) -> Path:
         """Baixa um ZIP de íntegras para o cache."""
@@ -667,12 +875,22 @@ class UtilCkanBase:
         """Decide se um recurso com falha anterior (arquivo .info) deve ser retentado.
 
         Regras:
-          - None / False        → False (nunca retenta).
-          - True                → True  (sempre retenta).
+          - None / False   → False (nunca retenta).
+          - True           → True  (sempre retenta).
+          - int (minutos)  → True se a falha registrada no .info tiver mais de N minutos.
         """
         if param is None or param is False:
             return False
-        return True
+        if param is True:
+            return True
+        try:
+            minutos = int(param)
+        except (TypeError, ValueError):
+            return False
+        if minutos <= 0:
+            return False
+        idade_min = (datetime.now().timestamp() - caminho_info.stat().st_mtime) / 60
+        return idade_min >= minutos
 
     def _baixar(self, url: str, nome_arquivo: str, pasta: Path, param, size=None, last_modified=None) -> Path:
         """Baixa o arquivo para ``pasta`` usando cache local com estratégia por recurso.
@@ -782,6 +1000,9 @@ class UtilCkanBase:
             if arq:
                 por_zip.setdefault(arq, []).append(item)
 
+        # Baixa só os ZIPs necessários (se permitido); revalida no CKAN quando os mapas foram atualizados
+        self._garantir_zips(set(por_zip), revalidar=bool(self.atualizar_cache_e_mapas))
+
         for nome_zip, itens_zip in tqdm(por_zip.items(), desc='Extraindo íntegras'):
             caminho_zip = self.integras_dir / nome_zip
             if not caminho_zip.is_file():
@@ -826,7 +1047,8 @@ class UtilCkanBase:
           1. Algum mapa ausente em disco → True (forçado).
           2. parametro is None or False  → False.
           3. parametro is True           → True.
-          4. parametro é int (minutos)   → True se o mapa mais antigo tiver mais de
+          4. parametro é int (minutos)   → True se algum ano dos filtros (anos/datas) ainda
+             não estiver no mapa de íntegras ou se o mapa mais antigo tiver mais de
              ``parametro`` minutos; False caso contrário.
         """
         for cam in caminhos_mapa:
@@ -840,6 +1062,8 @@ class UtilCkanBase:
             minutos = int(parametro)
             if minutos <= 0:
                 return False
+            if self._anos_fora_do_mapa():
+                return True
             mtime = min(cam.stat().st_mtime for cam in caminhos_mapa)
             idade_min = (datetime.now().timestamp() - mtime) / 60
             return idade_min >= minutos
@@ -890,7 +1114,7 @@ class UtilCkanBase:
         sep = '─' * 55
         total = len(df)
         print(sep)
-        print(f'  📄  {caminho_saida}')
+        print(f'  📄  {_caminho_exibicao(caminho_saida)}')
         print(f'      {caminho_saida.stat().st_size / 1024**2:.2f} MB | {len(df.columns)} colunas | {total} registros')
         print(sep)
         if col_texto in df.columns:
@@ -973,7 +1197,7 @@ class UtilCkanBase:
                     linhas.append("")
                 
         caminho_md.write_text("\n".join(linhas), encoding='utf-8')
-        print(f"  📝  Resumo EDA gerado em: {caminho_md}")
+        print(f"  📝  Resumo EDA gerado em: {_caminho_exibicao(caminho_md)}")
 
     @staticmethod
     def _gerar_histograma_ascii(serie: pd.Series, bins=10) -> list[str]:
@@ -1103,18 +1327,21 @@ class UtilCkan(UtilCkanBase):
         download_dir: Path              = Path('downloads_stj'),
         base_url:     str               = CKAN_BASE_URL,
         timeout:      int               = 600,
-        atualizar_cache_e_mapas: bool = True,
+        atualizar_cache_e_mapas: bool | int | None = True,
     ):
         """Inicializa o utilitário CKAN para espelhos.
 
         Args:
             anos: Anos de interesse (ex: {'2023', '2024'}).
             datas: Datas de publicação específicas (ex: {'2023-06-01', '15/06/2023'}).
-            classes: Classes de processos (ex: {'AI', 'RE'}).
+            classes: Classes de processos (ex: {'AREsp', 'REsp'}).
             orgaos: Siglas dos órgãos (ex: ['T1', 'T2']). None = todos.
-            processos: Números de processo (ex: {'REsp 12345', '123456'}).
+            processos: Processos ou números de registro (ex: {'AREsp 2340841', '202301154530'}).
+                A classe pode ser a principal ('AREsp 2340841') ou a completa do espelho
+                ('AgInt no AREsp 2340841').
             documentos: Sequências de documentos (ex: {123456}).
             colunas: Colunas a serem extraídas dos espelhos. None = padrão.
+            tipos_decisao: Tipo de decisão ('acordao' ou 'decisao').
             download_dir: Diretório raiz para cache.
             base_url: URL base do CKAN.
             timeout: Timeout HTTP em segundos.
@@ -1136,6 +1363,7 @@ class UtilCkan(UtilCkanBase):
         # ── Mapa de espelhos ──
         self._caminho_mapa_espelhos = self.download_dir / 'mapa_espelhos.json'
         self._mapa_espelhos: dict[str, dict] = {}   # id_mapa → registro
+        self._arquivos_espelhos: dict[str, dict] = {}   # JSON já varrido → tamanho e data
 
         # Carrega mapas existentes do disco
         self._carregar_mapas()
@@ -1144,10 +1372,13 @@ class UtilCkan(UtilCkanBase):
         self.atualizar_cache_e_mapas = self._resolver_atualizacao(atualizar_cache_e_mapas)
 
         if self.atualizar_cache_e_mapas:
-            # Primeiro atualiza o mapa (index) para ter todos os anos mapeados
+            # Baixa metadados e espelhos (se permitido) e indexa os dois mapas.
+            # Os ZIPs das íntegras só são baixados quando os textos forem pedidos.
             self.atualizar_mapas()
-            # Depois baixa os espelhos (payloads) deduzindo os anos pelo mapa atualizado
-            self.baixar_espelhos()
+        else:
+            # Sem rede: indexa só os arquivos locais que ainda não estão nos mapas
+            self._atualizar_mapa_integras(baixar=False)
+            self._atualizar_mapa_espelhos(avisar_sem_novos=False)
 
     def _validar_orgaos(self, orgaos: Optional[list[str]]) -> list[tuple[str, str]]:
         """Valida e retorna os datasets dos órgãos."""
@@ -1172,24 +1403,42 @@ class UtilCkan(UtilCkanBase):
     # Mapa de espelhos — construção e consulta
     # ══════════════════════════════════════════════════════════════════════════
 
+    # Versão 2: registros com 'processo' e 'numero_processo' (filtro por 'classe número').
+    # Versão 3: órgão lido do conteúdo (nomeOrgaoJulgador) e lista dos arquivos já varridos.
+    VERSAO_MAPA_ESPELHOS = 3
+
     def _carregar_mapas(self):
-        """Carrega mapas de espelhos e íntegras do disco, se existirem."""
+        """Carrega mapas de espelhos e íntegras do disco, se existirem.
+
+        Um mapa de espelhos de versão anterior é reindexado a partir dos JSONs já em
+        cache (sem acesso à rede).
+        """
+        reindexar = False
         if self._caminho_mapa_espelhos.is_file():
             dados = json.loads(self._caminho_mapa_espelhos.read_text('utf-8'))
-            self._mapa_espelhos = dados.get('mapa', {})
-            for dup in dados.get('duplicados', []):
-                self.duplicados.setdefault(dup['id_mapa'], []).append(dup)
-            print(f'  📋  Mapa espelhos carregado: {len(self._mapa_espelhos)} registros')
-            if not (self.download_dir / 'mapa_espelhos_duplicados.json').exists():
-                self.exportar_duplicados()
+            if dados.get('versao', 1) < self.VERSAO_MAPA_ESPELHOS:
+                print('  🔄  Mapa de espelhos em formato anterior: reindexando a partir dos JSONs locais...')
+                reindexar = True
+            else:
+                self._mapa_espelhos = dados.get('mapa', {})
+                self._arquivos_espelhos = dados.get('arquivos', {})
+                for dup in dados.get('duplicados', []):
+                    self._adicionar_duplicado(dup)
+                print(f'  📋  Mapa espelhos carregado: {len(self._mapa_espelhos)} registros')
+                if not (self.download_dir / 'mapa_espelhos_duplicados.json').exists():
+                    self.exportar_duplicados()
         self._carregar_mapa_integras()
+        if reindexar:
+            self._atualizar_mapa_espelhos()
 
     def _salvar_mapa_espelhos(self):
         """Persiste mapa de espelhos no disco."""
         dups = [d for lst in self.duplicados.values() for d in lst if d.get('origem') == 'espelho']
         payload = {
+            'versao': self.VERSAO_MAPA_ESPELHOS,
             'atualizado_em': datetime.now().isoformat(),
             'total': len(self._mapa_espelhos),
+            'arquivos': self._arquivos_espelhos,
             'duplicados': dups,
             'mapa': self._mapa_espelhos,
         }
@@ -1203,41 +1452,59 @@ class UtilCkan(UtilCkanBase):
     def atualizar_mapas(self, forcar: bool = False):
         """Atualiza os dois mapas (espelhos + íntegras).
 
-        Por padrão, processa apenas arquivos que ainda não foram indexados.
+        Baixa os metadados das íntegras e os JSONs de espelhos que faltarem (se o download
+        estiver permitido) e indexa os arquivos ainda não indexados.
         Se `forcar=True`, reconstrói ambos os mapas do zero.
         """
         if forcar:
             self._mapa_espelhos = {}
+            self._arquivos_espelhos = {}
             self._mapa_integras = {}
             self.duplicados = {}
-        self._atualizar_mapa_espelhos()
         self._atualizar_mapa_integras()
+        if self._param_cache:
+            self.baixar_espelhos()
+        self._atualizar_mapa_espelhos()
         n_dups = sum(len(v) for v in self.duplicados.values())
         if n_dups:
             print(f'  ⚠️  {n_dups} duplicata(s) detectada(s) em {len(self.duplicados)} id_mapa(s). '
                   f'Use ckan.obter_duplicados() para analisar.')
 
-    def _atualizar_mapa_espelhos(self):
-        """Indexa todos os JSONs de espelhos em cache."""
+    def _atualizar_mapa_espelhos(self, avisar_sem_novos: bool = True):
+        """Indexa os JSONs de espelhos em cache ainda não varridos (ou alterados desde a varredura).
+
+        Cada arquivo varrido fica registrado no mapa com tamanho e data, mesmo quando não acrescenta
+        registros (mês sem lançamentos, ou arquivo publicado com o conteúdo de outro órgão).
+        O órgão de cada registro vem do campo nomeOrgaoJulgador; o prefixo do arquivo só é usado
+        quando o campo falta ou não é reconhecido.
+        """
         from tqdm.auto import tqdm
 
-        arquivos_indexados = {
-            v.get('arquivo_espelho') for v in self._mapa_espelhos.values()
-            if v.get('arquivo_espelho')
-        }
+        def assinatura(arq: Path) -> dict:
+            st = arq.stat()
+            return {'tamanho': st.st_size, 'modificado': int(st.st_mtime)}
 
         jsons = sorted(self.espelhos_dir.glob('*.json'))
-        novos = [j for j in jsons if j.name not in arquivos_indexados]
+        novos = [j for j in jsons if self._arquivos_espelhos.get(j.name) != assinatura(j)]
 
         if not novos:
-            print(f'  📋  Mapa espelhos já atualizado ({len(self._mapa_espelhos)} registros)')
+            if avisar_sem_novos:
+                print(f'  📋  Mapa espelhos já atualizado ({len(self._mapa_espelhos)} registros)')
             return
 
         print(f'  🔄  Indexando {len(novos)} arquivo(s) de espelhos...')
         inseridos = 0
+        outro_orgao = {}   # arquivo → nomes de órgão diferentes do prefixo do arquivo
         for arq in tqdm(novos, desc='Indexando espelhos'):
-            orgao = arq.stem.split('_')[0] if '_' in arq.stem else ''
-            for item in self._ler_json(arq):
+            orgao_arquivo = arq.stem.split('_')[0] if '_' in arq.stem else ''
+            try:
+                itens_json = self._ler_json(arq)
+            except Exception as e:
+                print(f'  ⚠️  Erro ao indexar {arq.name}: {e}')
+                continue
+            self._arquivos_espelhos[arq.name] = assinatura(arq)
+            vistos = set()   # id_mapa já lidos neste arquivo, nesta varredura
+            for item in itens_json:
                 num_reg = str(item.get('numeroRegistro') or '').strip()
                 data_pub_raw = str(item.get('dataPublicacao') or '')
                 tipo_decisao = str(item.get('tipoDeDecisao') or '').strip()
@@ -1247,7 +1514,13 @@ class UtilCkan(UtilCkanBase):
                     continue
 
                 id_mapa = _gerar_id_mapa(num_reg, data_pub, tipo_decisao)
+                orgao = _sigla_orgao(item.get('nomeOrgaoJulgador')) or orgao_arquivo
+                if orgao != orgao_arquivo:
+                    nomes = outro_orgao.setdefault(arq.name, {})
+                    nomes[item.get('nomeOrgaoJulgador')] = nomes.get(item.get('nomeOrgaoJulgador'), 0) + 1
                 id_espelho = str(item.get('id') or '').strip()
+                sigla_classe = str(item.get('siglaClasse') or '').strip()
+                numero_processo = str(item.get('numeroProcesso') or '').strip()
 
                 registro = {
                     'id_mapa':          id_mapa,
@@ -1256,16 +1529,25 @@ class UtilCkan(UtilCkanBase):
                     'tipo_decisao':     tipo_decisao,
                     'id_espelho':       id_espelho,
                     'orgao':            orgao,
-                    'sigla_classe':     str(item.get('siglaClasse') or ''),
+                    'sigla_classe':     sigla_classe,
+                    'numero_processo':  numero_processo,
+                    'processo':         _processo_espelho(sigla_classe, numero_processo),
                     'arquivo_espelho':  arq.name,
                 }
 
-                if id_mapa in self._mapa_espelhos:
-                    self._registrar_duplicado(id_mapa, registro, self._mapa_espelhos[id_mapa], 'espelho')
-                else:
+                existente = self._mapa_espelhos.get(id_mapa)
+                if existente is None:
                     self._mapa_espelhos[id_mapa] = registro
                     inseridos += 1
+                elif existente.get('arquivo_espelho') == arq.name and id_mapa not in vistos:
+                    self._mapa_espelhos[id_mapa] = registro   # arquivo republicado: nova versão do registro
+                else:
+                    self._registrar_duplicado(id_mapa, registro, existente, 'espelho')
+                vistos.add(id_mapa)
 
+        for nome, nomes in outro_orgao.items():
+            descricao = ', '.join(f'{n} {o}' for o, n in nomes.items())
+            print(f'  ⚠️  {nome}: espelhos de outro órgão ({descricao}); o mapa usa o órgão do conteúdo')
         print(f'  ✅  Mapa espelhos: +{inseridos} novos → {len(self._mapa_espelhos)} total')
         self._salvar_mapa_espelhos()
 
@@ -1276,8 +1558,8 @@ class UtilCkan(UtilCkanBase):
     def consultar_mapa(self, filtros: Optional[dict] = None) -> list[dict]:
         """Retorna registros do mapa de espelhos que satisfazem os filtros configurados.
 
-        Combina os filtros do construtor (anos, orgaos, classes, registros,
-        documentos) com filtros adicionais opcionais passados como dict.
+        Combina os filtros do construtor (anos, datas, orgaos, classes, tipos_decisao,
+        processos, documentos) com filtros adicionais opcionais passados como dict.
         """
         resultados = []
         orgaos_siglas = {s for s, _ in self.orgaos}
@@ -1295,37 +1577,19 @@ class UtilCkan(UtilCkanBase):
                 continue
             if not self._passou_filtro_tipo_decisao(reg.get('tipo_decisao', '')):
                 continue
-                
-            # Filtros de Identificadores (OR logic: basta bater em documento OU processo)
-            if self.documentos or self.processos:
-                passou_doc = False
-                if self.documentos:
-                    seq = str(reg.get('seq_documento', '')).strip()
-                    passou_doc = (seq in self.documentos) or (id_mapa and str(self._mapa_integras.get(id_mapa, {}).get('seq_documento', '')).strip() in self.documentos)
-                
-                passou_proc = False
-                if self.processos:
-                    passou_proc = self._passou_filtro_processo(
-                        reg.get('numero_registro', ''), 
-                        '', 
-                        reg.get('sigla_classe', ''),
-                        reg.get('data_publicacao', ''),
-                        reg.get('tipo_decisao', '')
-                    )
-                    
-                if not (passou_doc or passou_proc):
-                    continue
-            # Filtros adicionais
-            if filtros:
-                skip = False
-                for k, v in filtros.items():
-                    if reg.get(k) != v:
-                        skip = True
-                        break
-                if skip:
-                    continue
+            # Processo pela classe principal ('AREsp 2340841') ou pela completa ('AgInt no AREsp 2340841')
+            processos = [reg.get('processo', '')]
+            if reg.get('numero_processo') and reg.get('sigla_classe'):
+                processos.append(f"{reg['sigla_classe']} {reg['numero_processo']}")
+            if not self._passou_filtros_identificadores(id_mapa, reg, reg.get('seq_documento'), processos):
+                continue
+            if not self._passou_filtros_adicionais(reg, filtros):
+                continue
             resultados.append(reg)
         return resultados
+
+    def _itens_com_integra(self) -> list[dict]:
+        return [c for c in self.cruzar_espelhos_integras() if c.get('tem_integra')]
 
     def cruzar_espelhos_integras(self) -> list[dict]:
         """Cruza mapa de espelhos com mapa de íntegras pelo id_mapa.
@@ -1361,8 +1625,7 @@ class UtilCkan(UtilCkanBase):
 
         Retorna dict: id_mapa → texto integral.
         """
-        cruzados = self.cruzar_espelhos_integras()
-        itens = [c for c in cruzados if c.get('tem_integra')]
+        itens = self._itens_com_integra()
         if not itens:
             print('⚠️  Nenhum item com íntegra encontrado nos mapas.')
             return {}
@@ -1477,6 +1740,7 @@ class UtilCkan(UtilCkanBase):
 
                 cruzado = cruzados_map[id_mapa]
                 reg['id_mapa']                = id_mapa
+                reg['processo']               = cruzado.get('processo', '')
                 reg['orgao']                  = cruzado.get('orgao', '')
                 reg['data_publicacao_iso']     = data_pub
                 reg['seq_documento_acordao']   = cruzado.get('seq_documento')
@@ -1490,6 +1754,8 @@ class UtilCkan(UtilCkanBase):
 
         df = pd.DataFrame(registros)
         df = df.drop_duplicates(subset=['id_mapa']).reset_index(drop=True)
+        # Espelhos sem íntegra não têm seq_documento: Int64 evita que a coluna vire float
+        df['seq_documento_acordao'] = pd.to_numeric(df['seq_documento_acordao'], errors='coerce').astype('Int64')
 
         # ── 2. Íntegras (opcional) ────────────────────────────────────────────
         if incluir_integras:
@@ -1511,9 +1777,16 @@ class UtilCkan(UtilCkanBase):
         datasets: Optional[list[tuple[str, str]]] = None,
         anos: Optional[set[str]] = None,
     ) -> list[dict]:
-        """Lista recursos JSON de espelhos por órgão julgador."""
+        """Lista recursos JSON de espelhos por órgão julgador.
+
+        Args:
+            datasets: Pares (sigla, dataset_id). None = órgãos do construtor.
+            anos: Anos do nome do arquivo (mês de inclusão, não de publicação).
+                None = todos. O filtro de anos do construtor não é usado aqui porque
+                espelhos publicados em um ano podem estar em arquivos do ano seguinte.
+        """
         ds   = datasets or self.orgaos
-        anos = anos if anos is not None else self.anos
+        anos = {str(a) for a in anos} if anos else None
         recursos: list[dict] = []
         for orgao, dataset_id in ds:
             try:
@@ -1527,23 +1800,26 @@ class UtilCkan(UtilCkanBase):
                         if not m or m.group(1) not in anos:
                             continue
                     recursos.append({
-                        'orgao'      : orgao,
-                        'name'       : f'{orgao}_{nome}',
-                        'url'        : r['url'],
-                        'resource_id': r.get('id', ''),
+                        'orgao'        : orgao,
+                        'name'         : f'{orgao}_{nome}',
+                        'url'          : r['url'],
+                        'resource_id'  : r.get('id', ''),
+                        'size'         : r.get('size'),
+                        'last_modified': r.get('last_modified') or r.get('metadata_modified'),
                     })
             except Exception as e:
                 print(f'  ⚠️  Erro ao listar espelhos de {orgao}: {e}')
         return recursos
 
     def baixar_espelhos(self):
-        """Baixa todos os espelhos necessários (conforme filtros)."""
+        """Baixa os espelhos dos órgãos selecionados (todos os meses; ver listar_recursos_espelhos)."""
         from tqdm.auto import tqdm
         recursos = self.listar_recursos_espelhos()
-        print(f'Baixando {len(recursos)} arquivo(s) de espelhos...')
+        print(f'Conferindo {len(recursos)} arquivo(s) de espelhos...')
         for r in tqdm(recursos, desc='Espelhos'):
             try:
-                self._baixar(r['url'], r['name'], self.espelhos_dir, self._param_cache)
+                self._baixar(r['url'], r['name'], self.espelhos_dir, self._param_cache,
+                             size=r.get('size'), last_modified=r.get('last_modified'))
             except Exception as e:
                 print(f'  ⚠️  {r["name"]}: {e}')
 
@@ -1668,10 +1944,9 @@ class UtilCkanIntegra(UtilCkanBase):
     Como usar:
         integra = UtilCkanIntegra(
             anos = {'2024'},
-            registros = {'202302829818'},
+            processos = {'202302829818'},
         )
-        integra.atualizar_mapas()
-        df = integra.gerar_dataset_integras('../data/integras.parquet')
+        df = integra.gerar_dataset_integras('saidas/integras.parquet')
 
         # Ou obter dict de íntegras:
         textos = integra.obter_integras()  # dict: id_mapa → texto
@@ -1688,16 +1963,17 @@ class UtilCkanIntegra(UtilCkanBase):
         download_dir: Path              = Path('downloads_stj'),
         base_url:     str               = CKAN_BASE_URL,
         timeout:      int               = 600,
-        atualizar_cache_e_mapas: bool = True,
+        atualizar_cache_e_mapas: bool | int | None = True,
     ):
         """Inicializa o utilitário CKAN para íntegras.
 
         Args:
             anos: Anos de interesse (ex: {'2023', '2024'}).
             datas: Datas de publicação específicas (ex: {'2023-06-01', '15/06/2023'}).
-            classes: Classes de processos (ex: {'AI', 'RE'}).
-            processos: Números de processo. Aceita strings ou tuplas.
+            classes: Classes de processos (ex: {'AREsp', 'REsp'}).
+            processos: Processos ('REsp 2045705') ou números de registro. Aceita strings ou tuplas.
             documentos: Sequências de documentos (ex: {123456}).
+            tipos_decisao: Tipo de decisão ('acordao' ou 'decisao').
             download_dir: Diretório raiz para cache.
             base_url: URL base do CKAN.
             timeout: Timeout HTTP em segundos.
@@ -1717,10 +1993,12 @@ class UtilCkanIntegra(UtilCkanBase):
         self.atualizar_cache_e_mapas = self._resolver_atualizacao(atualizar_cache_e_mapas)
 
         if self.atualizar_cache_e_mapas:
-            # Primeiro atualiza o mapa (index) para ter todos os anos mapeados
+            # Baixa os metadados e atualiza o mapa. Os ZIPs só são baixados
+            # quando os textos forem pedidos, e apenas os que contêm os documentos filtrados.
             self.atualizar_mapas()
-            # Depois baixa os ZIPs (payloads) deduzindo os anos pelo mapa atualizado
-            self.baixar_integras()
+        else:
+            # Sem rede: indexa só os metadados locais que ainda não estão no mapa
+            self._atualizar_mapa_integras(baixar=False)
 
     def _resolver_atualizacao(self, parametro) -> bool:
         """Determina se o mapa de íntegras deve ser atualizado."""
@@ -1755,8 +2033,8 @@ class UtilCkanIntegra(UtilCkanBase):
     def consultar_mapa(self, filtros: Optional[dict] = None) -> list[dict]:
         """Retorna registros do mapa de íntegras que satisfazem os filtros configurados.
 
-        Combina os filtros do construtor (anos, classes, registros, documentos)
-        com filtros adicionais opcionais passados como dict.
+        Combina os filtros do construtor (anos, datas, classes, tipos_decisao, processos,
+        documentos) com filtros adicionais opcionais passados como dict.
         """
         resultados = []
         for id_mapa, reg in self._mapa_integras.items():
@@ -1768,37 +2046,15 @@ class UtilCkanIntegra(UtilCkanBase):
                 continue
             if not self._passou_filtro_tipo_decisao(reg.get('tipo_decisao', '')):
                 continue
-                
-            # Filtros de Identificadores (OR logic: basta bater em documento OU processo)
-            if self.documentos or self.processos:
-                passou_doc = False
-                if self.documentos:
-                    seq = str(reg.get('seq_documento', '')).strip()
-                    passou_doc = (seq in self.documentos)
-                
-                passou_proc = False
-                if self.processos:
-                    passou_proc = self._passou_filtro_processo(
-                        reg.get('numero_registro', ''), 
-                        reg.get('processo', ''),
-                        '',
-                        reg.get('data_publicacao', ''),
-                        reg.get('tipo_decisao', '')
-                    )
-                    
-                if not (passou_doc or passou_proc):
-                    continue
-            # Filtros adicionais
-            if filtros:
-                skip = False
-                for k, v in filtros.items():
-                    if reg.get(k) != v:
-                        skip = True
-                        break
-                if skip:
-                    continue
+            if not self._passou_filtros_identificadores(id_mapa, reg, reg.get('seq_documento'), [reg.get('processo', '')]):
+                continue
+            if not self._passou_filtros_adicionais(reg, filtros):
+                continue
             resultados.append(reg)
         return resultados
+
+    def _itens_com_integra(self) -> list[dict]:
+        return [i for i in self.consultar_mapa() if i.get('arquivo_integra')]
 
     # ══════════════════════════════════════════════════════════════════════════
     # Métodos de alto nível
@@ -1810,8 +2066,7 @@ class UtilCkanIntegra(UtilCkanBase):
         Aplica os filtros configurados no construtor e retorna
         dict: id_mapa → texto integral.
         """
-        itens = self.consultar_mapa()
-        itens_com_zip = [i for i in itens if i.get('arquivo_integra')]
+        itens_com_zip = self._itens_com_integra()
         if not itens_com_zip:
             print('⚠️  Nenhum item com íntegra encontrado no mapa.')
             return {}
@@ -1865,6 +2120,7 @@ class UtilCkanIntegra(UtilCkanBase):
 
         df = pd.DataFrame(registros)
         df = df.drop_duplicates(subset=['id_mapa']).reset_index(drop=True)
+        df['seq_documento'] = pd.to_numeric(df['seq_documento'], errors='coerce').astype('Int64')
         print(f'Registros únicos: {len(df)}')
 
         # ── 3. Textos integrais (opcional) ────────────────────────────────────
@@ -1967,89 +2223,53 @@ class UtilCkanIntegra(UtilCkanBase):
 
 
 ##############################################################################
-####### CLI E EXTRAÇÃO EM LOTE
+####### EXTRAÇÃO EM LOTE (YAML)
 ##############################################################################
 
-import os
-import sys
+# Chaves aceitas no YAML (avisos para chaves desconhecidas evitam erros de digitação silenciosos)
+CHAVES_FILTROS = {
+    'anos', 'datas', 'classes', 'orgaos', 'processos', 'documentos', 'tipo_decisao',
+    'arquivo_origem', 'coluna_anos', 'coluna_documentos', 'coluna_processos',
+}
+CHAVES_EXTRACAO = {
+    'tipo', 'filtros', 'incluir_integras', 'incluir_ementas', 'incluir_decisoes',
+    'incluir_texto', 'descartar_sem_integra', 'colunas_fixas',
+}
 
-try:
-    import yaml
-except ImportError:
-    yaml = None
+# Colunas da extração de espelhos copiadas para os nomes usados na extração de íntegras,
+# para que a padronização, o merge com o arquivo de origem e colunas_ckan funcionem igual.
+ALIASES_ESPELHO = {
+    'numero_registro': 'numeroRegistro',
+    'data_publicacao': 'data_publicacao_iso',
+    'tipo_decisao':    'tipoDeDecisao',
+    'seq_documento':   'seq_documento_acordao',
+    'ministro':        'ministroRelator',
+    'orgao_julgador':  'nomeOrgaoJulgador',
+}
 
-_YAML_EXEMPLO = """\
-# ==========================================================================
-# Configuração de Extração de Dados do CKAN
-# Executar com: python util_ckan.py --config {nome_arquivo}
-# ==========================================================================
 
-# --- Configuração Geral ---
-# download_dir: (Opcional) Caminho para salvar a cache e mapas. 
-# Se não for absoluto, será resolvido a partir da pasta de execução.
-# atualizar_cache_e_mapas: (Opcional) Tempo em minutos para retentar ou True para forçar. Padrão: 720 (12h)
-config:
-  download_dir: "./dados_stj/downloads"
-  atualizar_cache_e_mapas: true
+def _como_lista(valor) -> list:
+    """None → [], escalar → [escalar], lista/tupla/conjunto → lista."""
+    if valor is None:
+        return []
+    if isinstance(valor, (list, tuple, set)):
+        return list(valor)
+    return [valor]
 
-# --- Saída ---
-# arquivo: Caminho onde será salvo o arquivo parquet consolidado final.
-saida:
-  arquivo: "./entrada_experimento.parquet"
-  
-  # Mapeia colunas diretamente geradas pelo processo do CKAN
-  # Colunas disponíveis padrão CKAN: 
-  #   id_mapa, ministro, orgao_julgador, tipo_decisao, ementa, decisao, integra, 
-  #   data_publicacao, data_publicacao_iso, numero_registro, seq_documento, processo
-  # Colunas auto-padronizadas pelo script:
-  #   dt_publicacao, ano, sg_classe, num_registro, seq_documento_acordao
-  # colunas_ckan:
-  #   ministro: num_ministro
-  #   dt_publicacao: dt_publicacao
-  #   sg_classe: sg_classe
-  #   integra: integra
-  #   num_registro: num_registro
-  #   seq_documento_acordao: seq_documento_acordao
-  #   ano: ano
-  
-  # Preserva colunas (faz merge via left-join) advindas do arquivo_origem configurado nas extrações
-  # colunas_origem:
-  #   sg_ramo_direito: sg_ramo_direito
-  #   pasta: pasta
 
-# --- Sequência de Extrações ---
-# Lista de extrações a serem executadas e combinadas.
-# tipo: "espelhos" (espelho + opcionalmente integra) ou "integras" (só integra).
-# incluir_integras, incluir_ementas, incluir_decisoes: apenas para tipo "espelhos".
-# incluir_texto: apenas para tipo "integras".
-extracoes:
-  - tipo: "espelhos"
-    incluir_integras: true
-    incluir_ementas: true
-    filtros:
-      anos: ["2023", "2024"]
-      orgaos: ["T5"]
-      classes: ["HC", "RHC"]
-      tipo_decisao: "acordao"
-      
-  - tipo: "integras"
-    incluir_texto: true
-    filtros:
-      # Puxa dinamicamente as listas baseadas nos únicos de um arquivo
-      arquivo_origem: "./dados/pecas_exportadas_textos.parquet"
-      coluna_anos: "ano"
-      coluna_documentos: "seq_documento_acordao"
-    # colunas_fixas:
-    #   - fold: 12
-    #   - grupo: "meu grupo extra"
-    #   - data: "$hoje"
-"""
+def _avisar_chaves_desconhecidas(dados: dict, validas: set, onde: str):
+    desconhecidas = sorted(set(dados) - validas)
+    if desconhecidas:
+        print(f"⚠️  Chave(s) desconhecida(s) em {onde}: {', '.join(desconhecidas)} "
+              f"(aceitas: {', '.join(sorted(validas))})")
+
 
 def carregar_config_ckan(yaml_path: str) -> dict:
+    """Lê e valida o YAML de extração. Caminhos relativos são resolvidos a partir da pasta atual."""
     if not yaml:
         print("❌ O pacote 'pyyaml' não está instalado. Instale com: pip install pyyaml")
         sys.exit(1)
-        
+
     if not os.path.isfile(yaml_path):
         raise FileNotFoundError(f"Arquivo YAML não encontrado: '{yaml_path}'")
 
@@ -2061,14 +2281,7 @@ def carregar_config_ckan(yaml_path: str) -> dict:
 
     # --- Config ---
     cfg = config.get("config", {}) or {}
-    download_dir = cfg.get("download_dir", "")
-    if download_dir:
-        # Resolve path em relação à pasta de execução
-        download_dir = os.path.abspath(download_dir)
-    else:
-        # Padrão na pasta de execução atual
-        download_dir = os.path.abspath("downloads_stj")
-    cfg["download_dir"] = download_dir
+    cfg["download_dir"] = os.path.abspath(cfg.get("download_dir") or "downloads_stj")
     config["config"] = cfg
 
     # --- Saída ---
@@ -2083,8 +2296,27 @@ def carregar_config_ckan(yaml_path: str) -> dict:
     extracoes = config.get("extracoes", [])
     if not extracoes or not isinstance(extracoes, list):
         raise ValueError("A chave 'extracoes' deve ser uma lista e não pode estar vazia.")
-    
+    for i, extracao in enumerate(extracoes, 1):
+        if not isinstance(extracao, dict):
+            raise ValueError(f"A extração {i} deve ser um dicionário.")
+        _avisar_chaves_desconhecidas(extracao, CHAVES_EXTRACAO, f'extracoes[{i}]')
+        _avisar_chaves_desconhecidas(extracao.get('filtros') or {}, CHAVES_FILTROS, f'extracoes[{i}].filtros')
+
     return config
+
+
+def _ler_tabela(caminho: str) -> pd.DataFrame:
+    """Lê .csv (vírgula ou ponto e vírgula), .feather ou .parquet."""
+    ext = caminho.lower()
+    if ext.endswith('.csv'):
+        df = pd.read_csv(caminho)
+        if len(df.columns) == 1 and ';' in str(df.columns[0]):
+            df = pd.read_csv(caminho, sep=';')
+        return df
+    if ext.endswith('.feather'):
+        return pd.read_feather(caminho)
+    return pd.read_parquet(caminho)
+
 
 def exibir_view_ckan(yaml_path: str):
     try:
@@ -2094,14 +2326,13 @@ def exibir_view_ckan(yaml_path: str):
         return
 
     arquivo_saida = config["saida"]["arquivo"]
-    print(f"👁️  Visualizando arquivo de saída: {arquivo_saida}\n")
+    print(f"👁️  Visualizando arquivo de saída: {_caminho_exibicao(arquivo_saida)}\n")
     if not os.path.isfile(arquivo_saida):
-        print(f"⚠️  Arquivo '{arquivo_saida}' não existe. Rode a extração sem --view primeiro.")
+        print(f"⚠️  Arquivo '{_caminho_exibicao(arquivo_saida)}' não existe. Rode a extração sem --view primeiro.")
         return
 
     try:
-        import pandas as pd
-        df = pd.read_parquet(arquivo_saida)
+        df = _ler_tabela(arquivo_saida)
     except Exception as e:
         print(f"Erro ao ler '{arquivo_saida}': {e}")
         return
@@ -2109,18 +2340,16 @@ def exibir_view_ckan(yaml_path: str):
     print(f"📊 Total de registros: {len(df)}")
     print(f"📑 Colunas presentes: {list(df.columns)}")
     print("-" * 55)
-    
-    # Usa o UtilsCkanBase para exibir a amostra
     UtilCkanBase.exibir_amostra(df, n=3, titulo="Amostra do Arquivo Final")
+
 
 def _aplicar_tipos_padrao_ckan(df):
     """Garante que colunas típicas do CKAN tenham o tipo correto."""
     if df is None or df.empty:
         return df
-        
-    import pandas as pd
+
     df_out = df.copy()
-    
+
     # seq_documento deve ser Int64 (Integer que suporta Nulos no Pandas)
     for col in ['seq_documento', 'seq_documento_acordao']:
         if col in df_out.columns:
@@ -2128,7 +2357,7 @@ def _aplicar_tipos_padrao_ckan(df):
                 df_out[col] = pd.to_numeric(df_out[col], errors='raise').astype('Int64')
             except Exception as e:
                 raise ValueError(f"Erro ao converter '{col}' para Inteiro. Verifique o arquivo de origem. Detalhe: {e}")
-                
+
     # Demais identificadores devem ser strings puras (evitar floats como '123.0')
     str_cols = ['id_mapa', 'numero_registro', 'processo', 'ministro', 'orgao_julgador', 'tipo_decisao']
     for col in str_cols:
@@ -2137,408 +2366,666 @@ def _aplicar_tipos_padrao_ckan(df):
                 df_out[col] = pd.to_numeric(df_out[col], errors='coerce').astype('Int64').astype(str).replace('<NA>', '')
             else:
                 df_out[col] = df_out[col].astype(str).replace('nan', '')
-                
+
     # Datas (sempre strings)
     date_cols = ['data_publicacao', 'data_publicacao_iso', 'dt_publicacao']
     for col in date_cols:
         if col in df_out.columns:
             df_out[col] = df_out[col].astype(str).str.strip().replace('nan', '')
-            
+
     return df_out
 
 
-def executar_ckan_batch(yaml_path: str):
+def _preparar_extracao(extracao: dict) -> dict:
+    """Lê os filtros de uma extração (inclusive os vindos de arquivo_origem).
+
+    Returns:
+        dict com 'tipo', 'filtros' (dict bruto, completado), 'df_origem' (DataFrame ou None)
+        e 'kwargs' (argumentos do construtor de UtilCkan/UtilCkanIntegra).
+    """
+    tipo = str(extracao.get("tipo", "")).strip().lower()
+    filtros = dict(extracao.get("filtros", {}) or {})
+    for chave in ('anos', 'datas', 'classes', 'orgaos', 'processos', 'documentos'):
+        if chave in filtros:
+            filtros[chave] = _como_lista(filtros[chave])
+
+    # Filtros dinâmicos a partir de um arquivo (csv, feather ou parquet)
+    df_origem = None
+    arq_origem = filtros.get("arquivo_origem", "")
+    if arq_origem:
+        arq_origem = os.path.abspath(arq_origem)
+        if os.path.isfile(arq_origem):
+            print(f"   📥 Carregando filtros dinâmicos de: {_caminho_exibicao(arq_origem)}")
+            df_origem = _aplicar_tipos_padrao_ckan(_ler_tabela(arq_origem))
+            for chave_col, chave_filtro, rotulo in (('coluna_anos', 'anos', 'ano(s)'),
+                                                    ('coluna_documentos', 'documentos', 'documento(s)'),
+                                                    ('coluna_processos', 'processos', 'processo(s)')):
+                col = filtros.get(chave_col)
+                if not col:
+                    continue
+                if col not in df_origem.columns:
+                    print(f"   ⚠️  Coluna '{col}' ({chave_col}) não existe em {os.path.basename(arq_origem)}")
+                    continue
+                vals = set(df_origem[col].dropna().astype(str).str.strip().unique())
+                filtros[chave_filtro] = filtros.get(chave_filtro, []) + sorted(vals)
+                print(f"      - {len(vals)} {rotulo} recuperado(s) da coluna '{col}'")
+        else:
+            print(f"   ⚠️  Arquivo de origem dinâmico não encontrado: {arq_origem}")
+
+    kwargs = dict(
+        anos=set(str(a) for a in filtros["anos"]) if "anos" in filtros else None,
+        datas=set(str(d) for d in filtros["datas"]) if "datas" in filtros else None,
+        classes=set(str(c) for c in filtros["classes"]) if "classes" in filtros else None,
+        documentos=filtros.get("documentos") or None,
+        processos=filtros.get("processos") or None,
+        tipos_decisao=filtros.get("tipo_decisao"),
+    )
+    if tipo == "espelhos":
+        kwargs['orgaos'] = filtros.get("orgaos") or None
+    return {'tipo': tipo, 'filtros': filtros, 'df_origem': df_origem, 'kwargs': kwargs}
+
+
+def _criar_extrator(prep: dict, download_dir: str, atualizar_cache) -> Optional[UtilCkanBase]:
+    if prep['tipo'] == "espelhos":
+        return UtilCkan(**prep['kwargs'], download_dir=Path(download_dir), atualizar_cache_e_mapas=atualizar_cache)
+    if prep['tipo'] == "integras":
+        return UtilCkanIntegra(**prep['kwargs'], download_dir=Path(download_dir), atualizar_cache_e_mapas=atualizar_cache)
+    print(f"⚠️  Tipo de extração desconhecido: '{prep['tipo']}' (use 'integras' ou 'espelhos'). Ignorando.")
+    return None
+
+
+def _padronizar_colunas_espelho(df: pd.DataFrame) -> pd.DataFrame:
+    """Cria, na extração de espelhos, as colunas com os nomes da extração de íntegras."""
+    for destino, origem in ALIASES_ESPELHO.items():
+        if destino not in df.columns and origem in df.columns:
+            df[destino] = df[origem]
+    return df
+
+
+def _aplicar_colunas_fixas(df: pd.DataFrame, colunas_fixas) -> list[str]:
+    """Insere colunas com valor constante. Aceita lista de dicts ou dict.
+
+    Valores especiais: "$hoje"/"$data" → data atual (YYYY-MM-DD); "$agora"/"$now" → data e hora.
+    Retorna os nomes das colunas inseridas.
+    """
+    itens = colunas_fixas if isinstance(colunas_fixas, list) else [colunas_fixas or {}]
+    nomes = []
+    for item in itens:
+        if not isinstance(item, dict):
+            continue
+        for k, v in item.items():
+            if isinstance(v, str) and v.strip().lower() in ("$hoje", "$data"):
+                v = datetime.now().strftime('%Y-%m-%d')
+            elif isinstance(v, str) and v.strip().lower() in ("$agora", "$now"):
+                v = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            df[k] = v
+            nomes.append(k)
+    return nomes
+
+
+def _juntar_origem(df_parcial: pd.DataFrame, df_origem: pd.DataFrame, filtros: dict, colunas_origem) -> pd.DataFrame:
+    """Left join com o arquivo de origem para trazer as colunas de ``saida.colunas_origem``.
+
+    A chave é a coluna de documentos (seq_documento) ou, na falta dela, a de processos
+    (número de registro, se todos os valores tiverem 12 dígitos, ou 'classe número').
+    """
+    cols_trazer = [c for c in (colunas_origem or {}) if c in df_origem.columns] if isinstance(colunas_origem, dict) else []
+    if not cols_trazer:
+        return df_parcial
+
+    col_docs = filtros.get("coluna_documentos")
+    col_procs = filtros.get("coluna_processos")
+    if col_docs and col_docs in df_origem.columns and 'seq_documento' in df_parcial.columns:
+        left_on, right_on = 'seq_documento', col_docs
+        direita = df_origem[list(dict.fromkeys(cols_trazer + [right_on]))]
+    elif col_procs and col_procs in df_origem.columns:
+        valores = df_origem[col_procs].dropna().astype(str).str.strip()
+        if len(valores) and valores.str.fullmatch(r'\d{12}').all() and 'numero_registro' in df_parcial.columns:
+            left_on, right_on = 'numero_registro', '_chave_origem'
+            df_parcial = df_parcial.assign(**{left_on: df_parcial[left_on].astype(str).str.strip()})
+            chave = df_origem[col_procs].astype(str).str.strip()
+        elif 'processo' in df_parcial.columns:
+            left_on, right_on = '_chave_ckan', '_chave_origem'
+            df_parcial = df_parcial.assign(_chave_ckan=df_parcial['processo'].map(_normalizar_processo))
+            chave = df_origem[col_procs].map(_normalizar_processo)
+        else:
+            return df_parcial
+        direita = df_origem[cols_trazer].assign(_chave_origem=chave)
+    else:
+        return df_parcial
+
+    n_dup = direita[right_on].duplicated().sum()
+    if n_dup:
+        print(f"   ⚠️  {n_dup} chave(s) repetida(s) em '{right_on}' no arquivo de origem; usando a primeira ocorrência.")
+        direita = direita.drop_duplicates(subset=[right_on])
+    print(f"   🔗 Fazendo merge com origem (ON ckan.{left_on} = origem.{right_on})")
+    df_parcial = pd.merge(df_parcial, direita, how='left', left_on=left_on, right_on=right_on)
+    remover = [c for c in (right_on, '_chave_ckan', '_chave_origem')
+               if c in df_parcial.columns and c != left_on and c not in cols_trazer]
+    if left_on == '_chave_ckan':
+        remover.append('_chave_ckan')
+    return df_parcial.drop(columns=list(dict.fromkeys(remover)))
+
+
+def _seqs(df: pd.DataFrame) -> set[str]:
+    """seq_documento (str) presentes no DataFrame."""
+    for col in ('seq_documento', 'seq_documento_acordao'):
+        if col in df.columns:
+            return set(df[col].dropna().astype(str).str.strip())
+    return set()
+
+
+def _contar_extracao(extrator: UtilCkanBase, prep: dict) -> tuple[set[str], list[dict]]:
+    """Conta o que uma extração traria, sem ler textos. Retorna (id_mapas, não encontrados)."""
+    if prep['tipo'] == 'espelhos':
+        itens = extrator.cruzar_espelhos_integras()
+        com_integra = [i for i in itens if i.get('tem_integra')]
+        print(f"   🔢 Espelhos: {len(itens)} | com íntegra no mapa: {len(com_integra)}")
+    else:
+        itens = extrator.consultar_mapa()
+        com_integra = [i for i in itens if i.get('arquivo_integra')]
+        print(f"   🔢 Íntegras no mapa: {len(itens)}")
+    zips = {i['arquivo_integra'] for i in com_integra if i.get('arquivo_integra')}
+    em_cache = sum(1 for z in zips if (extrator.integras_dir / z).is_file())
+    print(f"   📦 ZIPs de íntegras necessários: {len(zips)} ({em_cache} em cache)")
+    nao_encontrados = extrator.diagnosticar_documentos(
+        {str(i.get('seq_documento')).strip() for i in itens if i.get('seq_documento') is not None})
+    return {i['id_mapa'] for i in itens}, nao_encontrados
+
+
+def _imprimir_nao_encontrados(nao_encontrados: list[dict], limite: int = 5):
+    if not nao_encontrados:
+        return
+    print(f"   ⚠️  {len(nao_encontrados)} documento(s) do filtro fora do resultado:")
+    motivos = {}
+    for n in nao_encontrados:
+        motivos[n['motivo'].split(';')[0]] = motivos.get(n['motivo'].split(';')[0], 0) + 1
+    for motivo, qtd in motivos.items():
+        print(f"      - {qtd}: {motivo}")
+    for n in nao_encontrados[:limite]:
+        print(f"        ex.: {n['seq_documento']} {n['id_mapa']} ({n['motivo']})")
+
+
+def executar_ckan_batch(yaml_path: str, somente_contar: bool = False):
+    """Executa as extrações do YAML e grava o arquivo consolidado.
+
+    Args:
+        yaml_path: Caminho do YAML de extração.
+        somente_contar: Se True, só mostra quantos registros cada extração traria
+            (sem ler textos nem gravar o arquivo de saída).
+    """
     config = carregar_config_ckan(yaml_path)
-    
+
     cfg = config["config"]
     saida = config["saida"]
     extracoes = config["extracoes"]
-    
+
     download_dir = cfg["download_dir"]
     atualizar_cache = cfg.get("atualizar_cache_e_mapas", True)
-    
     arquivo_saida = saida["arquivo"]
-    
-    import pandas as pd
+
     dfs_resultado = []
     referencia_tipos = {}
-    
-    print(f"🚀 Iniciando extração em lote (CKAN)")
-    print(f"📂 Diretório de download: {download_dir}")
-    print(f"💾 Arquivo de saída: {arquivo_saida}\n")
-    
-    for i, extracao in enumerate(extracoes, 1):
-        tipo = str(extracao.get("tipo", "")).strip().lower()
-        print(f"--- Extração {i}/{len(extracoes)}: Tipo '{tipo}' ---")
-        
-        filtros_brutos = extracao.get("filtros", {}) or {}
-        
-        # Filtros dinâmicos via arquivo parquet
-        arq_origem = filtros_brutos.get("arquivo_origem", "")
-        df_filtro = None
-        if arq_origem:
-            arq_origem = os.path.abspath(arq_origem)
-            
-            if os.path.isfile(arq_origem):
-                print(f"   📥 Carregando filtros dinâmicos de: {arq_origem}")
-                import pandas as pd
-                if arq_origem.lower().endswith('.csv'):
-                    df_filtro = pd.read_csv(arq_origem)
-                elif arq_origem.lower().endswith('.feather'):
-                    df_filtro = pd.read_feather(arq_origem)
-                else:
-                    df_filtro = pd.read_parquet(arq_origem)
-                
-                df_filtro = _aplicar_tipos_padrao_ckan(df_filtro)
-                
-                col_anos = filtros_brutos.get("coluna_anos")
-                if col_anos and col_anos in df_filtro.columns:
-                    vals = set(df_filtro[col_anos].dropna().astype(str).unique())
-                    filtros_brutos["anos"] = filtros_brutos.get("anos", []) + list(vals)
-                    print(f"      - {len(vals)} ano(s) recuperado(s)")
-                    
-                col_docs = filtros_brutos.get("coluna_documentos")
-                if col_docs and col_docs in df_filtro.columns:
-                    vals = set(df_filtro[col_docs].dropna().astype(str).unique())
-                    filtros_brutos["documentos"] = filtros_brutos.get("documentos", []) + list(vals)
-                    print(f"      - {len(vals)} seq_documento(s) recuperado(s)")
-                    
-                col_procs = filtros_brutos.get("coluna_processos")
-                if col_procs and col_procs in df_filtro.columns:
-                    vals = set(df_filtro[col_procs].dropna().astype(str).unique())
-                    filtros_brutos["processos"] = filtros_brutos.get("processos", []) + list(vals)
-                    print(f"      - {len(vals)} processo(s) recuperado(s)")
-            else:
-                print(f"   ⚠️  Arquivo de origem dinâmico não encontrado: {arq_origem}")
+    nao_encontrados: list[dict] = []
+    ids_contados: set[str] = set()
 
-        # Converte anos/classes para set de strings
-        anos = set(str(a) for a in filtros_brutos.get("anos", [])) if "anos" in filtros_brutos else None
-        datas = set(str(d) for d in filtros_brutos.get("datas", [])) if "datas" in filtros_brutos else None
-        classes = set(str(c) for c in filtros_brutos.get("classes", [])) if "classes" in filtros_brutos else None
-        orgaos = filtros_brutos.get("orgaos")
-        processos = filtros_brutos.get("processos")
-        documentos = filtros_brutos.get("documentos")
-        tipo_decisao_filtro = filtros_brutos.get("tipo_decisao")
-        
-        df_parcial = None
-        
-        if tipo == "espelhos":
-            ckan = UtilCkan(
-                anos=anos, datas=datas, classes=classes, orgaos=orgaos,
-                documentos=documentos, processos=processos, tipos_decisao=tipo_decisao_filtro,
-                download_dir=Path(download_dir),
-                atualizar_cache_e_mapas=atualizar_cache
-            )
-            df_parcial = ckan.gerar_dataset_espelhos(
+    print("🚀 " + ("Contagem" if somente_contar else "Extração") + " em lote (CKAN)")
+    print(f"📂 Diretório de download: {_caminho_exibicao(download_dir)}")
+    if somente_contar:
+        print("   (só contagem: textos não são lidos e os ZIPs não são baixados)\n")
+    else:
+        print(f"💾 Arquivo de saída: {_caminho_exibicao(arquivo_saida)}\n")
+
+    for i, extracao in enumerate(extracoes, 1):
+        prep = _preparar_extracao(extracao)
+        print(f"--- Extração {i}/{len(extracoes)}: Tipo '{prep['tipo']}' ---")
+        # O mapa de íntegras ocupa alguns GB: libera o da extração anterior antes de carregar o próximo
+        extrator = None
+        gc.collect()
+        extrator = _criar_extrator(prep, download_dir, atualizar_cache)
+        if extrator is None:
+            continue
+
+        if somente_contar:
+            ids, faltantes = _contar_extracao(extrator, prep)
+            ids_contados |= ids
+            _imprimir_nao_encontrados(faltantes)
+            continue
+
+        if prep['tipo'] == "espelhos":
+            df_parcial = extrator.gerar_dataset_espelhos(
                 incluir_integras=extracao.get("incluir_integras", False),
                 incluir_ementas=extracao.get("incluir_ementas", True),
                 incluir_decisoes=extracao.get("incluir_decisoes", True)
             )
-        elif tipo == "integras":
-            integra = UtilCkanIntegra(
-                anos=anos, datas=datas, classes=classes,
-                documentos=documentos, processos=processos, tipos_decisao=tipo_decisao_filtro,
-                download_dir=Path(download_dir),
-                atualizar_cache_e_mapas=atualizar_cache
-            )
-            df_parcial = integra.gerar_dataset_integras(
+            if df_parcial is not None:
+                df_parcial = _padronizar_colunas_espelho(df_parcial)
+        else:
+            df_parcial = extrator.gerar_dataset_integras(
                 incluir_texto=extracao.get("incluir_texto", True)
             )
-        else:
-            print(f"⚠️  Tipo de extração desconhecido: '{tipo}'. Ignorando.")
-            continue
-            
-        if df_parcial is not None and not df_parcial.empty:
-            df_parcial = _aplicar_tipos_padrao_ckan(df_parcial)
-            print(f"✔️  Extração {i} resultou em {len(df_parcial)} registros.")
-            
-            # --- Inserir Colunas Fixas ---
-            col_fixas = extracao.get("colunas_fixas", [])
-            if isinstance(col_fixas, list):
-                for item in col_fixas:
-                    if isinstance(item, dict):
-                        for k, v in item.items():
-                            if isinstance(v,str) and v.strip().lower() in ("$hoje", "$data"):
-                                from datetime import date
-                                v = date.today().strftime('%Y-%m-%d')
-                            elif isinstance(v,str) and v.strip().lower() in ("$agora", "$now"):
-                                from datetime import datetime
-                                v = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                            df_parcial[k] = v
-                            
-            # --- Fazer Merge com Arquivo Origem (se aplicável) ---
-            if df_filtro is not None:
-                col_docs = filtros_brutos.get("coluna_documentos")
-                col_regs = filtros_brutos.get("coluna_registros")
-                
-                left_on, right_on = None, None
-                if col_docs and col_docs in df_filtro.columns and 'seq_documento' in df_parcial.columns:
-                    left_on, right_on = 'seq_documento', col_docs
-                    # Já tipados corretamente pelo _aplicar_tipos_padrao_ckan
-                elif col_regs and col_regs in df_filtro.columns and 'numero_registro' in df_parcial.columns:
-                    left_on, right_on = 'numero_registro', col_regs
-                    # Já tipados corretamente pelo _aplicar_tipos_padrao_ckan
-                
-                if left_on and right_on:
-                    print(f"   🔗 Fazendo merge com origem (ON ckan.{left_on} = origem.{right_on})")
-                    colunas_origem = saida.get("colunas_origem", {})
-                    cols_trazer = []
-                    if isinstance(colunas_origem, dict) and colunas_origem:
-                        cols_trazer = [c for c in colunas_origem.keys() if c in df_filtro.columns]
-                    
-                    if cols_trazer:
-                        cols_merge = list(set(cols_trazer + [right_on]))
-                        # Faz left join e remove a coluna de junção extra (right_on) se ela tiver nome diferente para não poluir
-                        df_parcial = pd.merge(df_parcial, df_filtro[cols_merge], how='left', left_on=left_on, right_on=right_on)
-                        if right_on != left_on and right_on in df_parcial.columns and right_on not in cols_trazer:
-                            df_parcial.drop(columns=[right_on], inplace=True)
 
-            # --- Harmonização Dinâmica de Tipos Extras ---
-            for col in df_parcial.columns:
-                if col in referencia_tipos:
-                    # Tenta converter para o tipo que o primeiro grupo definiu
-                    try:
-                        df_parcial[col] = df_parcial[col].astype(referencia_tipos[col])
-                    except Exception as e:
-                        print(f"⚠️  Aviso: Não foi possível harmonizar o tipo da coluna '{col}' ({df_parcial[col].dtype} -> {referencia_tipos[col]}).")
-                else:
-                    # Registra o tipo para os próximos grupos
-                    referencia_tipos[col] = df_parcial[col].dtype
-
-            dfs_resultado.append(df_parcial)
-        else:
+        if df_parcial is None or df_parcial.empty:
             print(f"⚠️  Extração {i} não retornou nenhum registro.")
-            
+            faltantes = extrator.diagnosticar_documentos(set())
+            _imprimir_nao_encontrados(faltantes)
+            nao_encontrados += [{'extracao': i, **n} for n in faltantes]
+            continue
+
+        df_parcial = _aplicar_tipos_padrao_ckan(df_parcial)
+        faltantes = extrator.diagnosticar_documentos(_seqs(df_parcial))
+
+        # --- Descartar registros sem texto da íntegra (opcional) ---
+        if extracao.get("descartar_sem_integra") and 'integra' in df_parcial.columns:
+            vazias = df_parcial['integra'].fillna('').astype(str).str.strip().eq('')
+            if vazias.any():
+                print(f"   🧹 {vazias.sum()} registro(s) sem texto da íntegra descartado(s).")
+                if extrator.documentos:
+                    for seq in sorted(_seqs(df_parcial[vazias]) & extrator.documentos):
+                        faltantes.append({'seq_documento': seq, 'id_mapa': '', 'motivo': 'sem texto na íntegra (descartado)'})
+                df_parcial = df_parcial[~vazias].reset_index(drop=True)
+        _imprimir_nao_encontrados(faltantes)
+        nao_encontrados += [{'extracao': i, **n} for n in faltantes]
+        print(f"✔️  Extração {i} resultou em {len(df_parcial)} registros.")
+
+        # --- Colunas fixas e merge com o arquivo de origem ---
+        _aplicar_colunas_fixas(df_parcial, extracao.get("colunas_fixas", []))
+        if prep['df_origem'] is not None:
+            df_parcial = _juntar_origem(df_parcial, prep['df_origem'], prep['filtros'], saida.get("colunas_origem", {}))
+
+        # --- Harmonização dinâmica de tipos entre extrações ---
+        for col in df_parcial.columns:
+            if col in referencia_tipos:
+                try:
+                    df_parcial[col] = df_parcial[col].astype(referencia_tipos[col])
+                except Exception:
+                    print(f"⚠️  Aviso: Não foi possível harmonizar o tipo da coluna '{col}' ({df_parcial[col].dtype} -> {referencia_tipos[col]}).")
+            else:
+                referencia_tipos[col] = df_parcial[col].dtype
+
+        dfs_resultado.append(df_parcial)
+
     print("\n" + "=" * 55)
-    if not dfs_resultado:
-        print("❌ Nenhuma extração retornou dados. O arquivo parquet não será gerado.")
+    if somente_contar:
+        print(f"🔢 Total (id_mapa únicos entre as extrações): {len(ids_contados)}")
+        print("   Registros sem texto só são conhecidos na extração (descartar_sem_integra).")
         return
-        
+
+    if not dfs_resultado:
+        print("❌ Nenhuma extração retornou dados. O arquivo de saída não será gerado.")
+        return
+
     print(f"🔄 Concatenando {len(dfs_resultado)} dataframes...")
     df_final = pd.concat(dfs_resultado, ignore_index=True)
-    
+
     if 'id_mapa' in df_final.columns:
         antes = len(df_final)
         df_final = df_final.drop_duplicates(subset=['id_mapa']).reset_index(drop=True)
         depois = len(df_final)
         if antes > depois:
             print(f"🧹 Duplicados removidos por id_mapa: {antes} -> {depois} registros únicos.")
-            
+
     # === PADRONIZAÇÃO AUTOMÁTICA CKAN ===
-    # Converte numero_registro para string
     if 'numero_registro' in df_final.columns:
         df_final['num_registro'] = df_final['numero_registro']
 
-    # Cria seq_documento_acordao (mantém Int64)
+    # seq_documento_acordao (mantém Int64)
     if 'seq_documento' in df_final.columns:
         df_final['seq_documento_acordao'] = df_final['seq_documento']
 
-    # Extrai sg_classe de processo
+    # sg_classe a partir do processo ('REsp 2045705' → 'REsp')
     if 'processo' in df_final.columns:
         df_final['sg_classe'] = df_final['processo'].astype(str).str.split(' ').str[0].str.strip()
 
-    # Formata datas (ano e dt_publicacao a partir de data_publicacao)
+    # ano e dt_publicacao (YYYY-MM-DD) a partir de data_publicacao (YYYYMMDD)
     if 'data_publicacao' in df_final.columns:
         dp_str = df_final['data_publicacao'].astype(str).str.strip()
         df_final['ano'] = pd.to_numeric(dp_str.str[:4], errors='coerce').astype('Int64')
-        
+
         mask_8 = dp_str.str.len() == 8
         dt_pub = dp_str.copy()
         dt_pub.loc[mask_8] = dp_str.loc[mask_8].str[:4] + '-' + dp_str.loc[mask_8].str[4:6] + '-' + dp_str.loc[mask_8].str[6:8]
         df_final['dt_publicacao'] = dt_pub
     elif 'data_publicacao_iso' in df_final.columns and 'ano' not in df_final.columns:
-        # Fallback de segurança se apenas data_publicacao_iso estiver disponível
         df_final['ano'] = df_final['data_publicacao_iso'].astype(str).str[:4]
     # ====================================
-    # Aplica o mapeamento de colunas se configurado
+
+    # Seleciona e renomeia colunas, na ordem: colunas_ckan, colunas_origem, colunas_fixas
     colunas_ckan = saida.get("colunas_ckan", {})
     colunas_origem = saida.get("colunas_origem", {})
-    
     if colunas_ckan or colunas_origem:
         renomear_dict = {}
         cols_manter = []
-        
-        if isinstance(colunas_ckan, dict):
-            for orig, dest in colunas_ckan.items():
-                if orig in df_final.columns:
-                    renomear_dict[orig] = dest
-                    cols_manter.append(orig)
-                    
-        if isinstance(colunas_origem, dict):
-            for orig, dest in colunas_origem.items():
-                if orig in df_final.columns:
-                    renomear_dict[orig] = dest
-                    cols_manter.append(orig)
-                    
-        # Adiciona colunas fixas que foram definidas no YAML para não serem descartadas
+        for mapa in (colunas_ckan, colunas_origem):
+            if isinstance(mapa, dict):
+                for orig, dest in mapa.items():
+                    if orig in df_final.columns:
+                        renomear_dict[orig] = dest
+                        cols_manter.append(orig)
         for extracao in extracoes:
             fixas = extracao.get("colunas_fixas", [])
-            if isinstance(fixas, list):
-                for f in fixas:
-                    if isinstance(f, dict):
-                        for k in f.keys():
-                            if k in df_final.columns and k not in cols_manter:
-                                cols_manter.append(k)
-                                
-        df_final = df_final[list(set(cols_manter))].rename(columns=renomear_dict)
+            for f in (fixas if isinstance(fixas, list) else [fixas]):
+                if isinstance(f, dict):
+                    cols_manter += [k for k in f if k in df_final.columns]
+        df_final = df_final[list(dict.fromkeys(cols_manter))].rename(columns=renomear_dict)
         print(f"🔀 Colunas finais após mapeamento: {list(df_final.columns)}")
-    
-    # Garante que a pasta de destino exista
-    pasta_saida = os.path.dirname(arquivo_saida)
-    if pasta_saida:
-        os.makedirs(pasta_saida, exist_ok=True)
-        
-    print(f"💾 Salvando arquivo consolidado: {arquivo_saida}...")
+
+    print(f"💾 Salvando arquivo consolidado: {_caminho_exibicao(arquivo_saida)}...")
     UtilCkanBase.salvar_dataframe(df_final, arquivo_saida)
-    
-    # Exibe resumo
+
+    # Relatório dos documentos pedidos que ficaram de fora (removido se não houver nenhum)
+    caminho_nao_enc = Path(arquivo_saida).with_name(Path(arquivo_saida).stem + '_nao_encontrados.csv')
+    if nao_encontrados:
+        pd.DataFrame(nao_encontrados).to_csv(caminho_nao_enc, index=False, encoding='utf-8')
+        print(f"📝 {len(nao_encontrados)} documento(s) do filtro fora do resultado: {_caminho_exibicao(caminho_nao_enc)}")
+    elif caminho_nao_enc.is_file():
+        caminho_nao_enc.unlink()
+
     UtilCkanBase._imprimir_resumo(df_final, Path(arquivo_saida))
     print("✅ Extração em lote concluída com sucesso.")
 
 
 ##############################################################################
-####### EXEMPLOS
+####### CLI: --info, --consultar e --assistente
 ##############################################################################
 
-class ExemplosCKan():
+def exibir_info_cache(download_dir: str | Path):
+    """Mostra o estado da cache local (mapas, anos, arquivos e tamanhos), sem gravar nada."""
+    from collections import Counter
+    d = Path(download_dir)
+    sep = '─' * 60
+    print(sep)
+    print(f'  📂  Cache: {d.resolve()}')
+    print(sep)
+    if not d.is_dir():
+        print('  (pasta inexistente: rode uma extração ou o --assistente para criá-la)')
+        return
 
-    @classmethod
-    def exemplo1(cls, atualizar_cache_e_mapas):
-        print('=== Exemplo 1: construir mapas + dataset Penal (2024) ===\n')
+    for nome, rotulo in (('mapa_integras.json', 'Íntegras'), ('mapa_espelhos.json', 'Espelhos')):
+        caminho = d / nome
+        if not caminho.is_file():
+            print(f'  {rotulo:<9}: mapa ausente ({nome})')
+            continue
+        print(f'  {rotulo:<9}: lendo {nome} ({caminho.stat().st_size / 1024**2:.0f} MB)...', end='\r', flush=True)
+        dados = json.loads(caminho.read_text('utf-8'))
+        mapa = dados.get('mapa', {})
+        anos = Counter(str(v.get('data_publicacao', ''))[:4] for v in mapa.values())
+        tipos = Counter(v.get('tipo_decisao', '') for v in mapa.values())
+        print(f'  {rotulo:<9}: {len(mapa):,} registros | {len(dados.get("duplicados", [])):,} duplicata(s) '
+              f'| atualizado em {str(dados.get("atualizado_em", "?"))[:19]}')
+        print(f'             tipos: ' + ', '.join(f'{t or "?"}={q:,}' for t, q in tipos.most_common()))
+        print(f'             anos : ' + ', '.join(f'{a}={q:,}' for a, q in sorted(anos.items())))
+        if nome == 'mapa_espelhos.json':
+            orgaos = Counter(v.get('orgao', '') for v in mapa.values())
+            print(f'             órgãos: ' + ', '.join(f'{o}={q:,}' for o, q in sorted(orgaos.items())))
+    print(sep)
 
-        ckan = UtilCkan(
-            anos   = {'2024','2024'},
-            orgaos = ['T5', 'T6', 'S3'],
-            atualizar_cache_e_mapas = atualizar_cache_e_mapas,
-        )
-
-        # Mostra estatísticas dos mapas
-        cruzados = ckan.cruzar_espelhos_integras()
-        com_integra = sum(1 for c in cruzados if c['tem_integra'])
-        print(f'\nCruzamento: {len(cruzados)} espelhos | {com_integra} com íntegra disponível')
-
-        # Gera dataset
-        df = ckan.gerar_dataset_espelhos(
-            caminho_saida = Path('../data/exemplo.parquet'),
-            incluir_integras = False,
-            incluir_ementas = True,
-            incluir_decisoes = False,
-        )
-
-        # Duplicados
-        dups = ckan.obter_duplicados()
-        if dups:
-            print(f'\n⚠️  {len(dups)} id_mapa(s) com duplicatas')
-            for id_mapa, ocorrencias in list(dups.items())[:3]:
-                print(f'  {id_mapa}: {len(ocorrencias)} duplicata(s)')
-
-        print('#' * 55)
-        cls.print_df(df, ckan._mapa_espelhos, ckan._mapa_integras)
+    for pasta, padrao, rotulo in (('metadados_integras', '*.json', 'Metadados'),
+                                  ('integras', '*.zip', 'ZIPs'),
+                                  ('espelhos', '*.json', 'Espelhos')):
+        arquivos = sorted((d / pasta).glob(padrao)) if (d / pasta).is_dir() else []
+        falhas = len(list((d / pasta).glob('*.info'))) if (d / pasta).is_dir() else 0
+        tamanho = sum(a.stat().st_size for a in arquivos) / 1024**2
+        anos = sorted({_ano_do_nome_recurso(a.name) for a in arquivos} - {''})
+        faixa = f'{anos[0]}–{anos[-1]}' if anos else '-'
+        print(f'  {rotulo:<9}: {len(arquivos):>5} arquivo(s) | {tamanho:>9,.0f} MB | anos {faixa}'
+              + (f' | {falhas} falha(s) de download (.info)' if falhas else ''))
+    print(sep)
 
 
-    @classmethod
-    def exemplo2(cls, num_registro, atualizar_cache_e_mapas):
-        print('=== Exemplo 2: construir mapas + dataset com um número de registro específico ===\n')
-        num_registro = num_registro or '202201546162'
-        ckan2 = UtilCkan(
-            processos= {num_registro},
-            atualizar_cache_e_mapas = atualizar_cache_e_mapas,
-        )
+def _classificar_termos(termos: list[str]) -> tuple[list[str], list[str]]:
+    """Separa termos em processos/registros e documentos.
 
-        df = ckan2.gerar_dataset_espelhos(
-            caminho_saida  = Path('../data/exemplo_ementas.parquet'),
-            incluir_integras = True,
-            incluir_ementas = True,
-            incluir_decisoes = True,
-        )
-        cls.print_df(df, ckan2._mapa_espelhos, ckan2._mapa_integras)
-
-    @classmethod
-    def exemplo3_integra(cls, num_registro, atualizar_cache_e_mapas):
-        """Exemplo usando UtilCkanIntegra: foco exclusivo nas íntegras."""
-        print('=== Exemplo 3: UtilCkanIntegra — íntegras sem espelhos ===\n')
-        num_registro = num_registro or '202302829818'
-        integra = UtilCkanIntegra(
-            processos = {num_registro},
-            atualizar_cache_e_mapas = atualizar_cache_e_mapas,
-        )
-
-        df = integra.gerar_dataset_integras(
-            caminho_saida = Path('../data/exemplo_integras.parquet'),
-            incluir_texto = True,
-        )
-        if df is not None and not df.empty:
-            print(f'\nDataset gerado: {len(df)} registros')
-            print(df.head())
-            if 'integra' in df.columns:
-                item = df.iloc[0]
-                txt = str(item.get('integra', ''))
-                print(f'\n>>> ÍNTEGRA: {txt[:200]} [...] {txt[-100:]}')
+    12 dígitos → número de registro; outros só com dígitos → seq_documento; demais → processo.
+    """
+    processos, documentos = [], []
+    for t in termos:
+        t = str(t).strip()
+        if not t:
+            continue
+        if t.isdigit() and len(t) != 12:
+            documentos.append(t)
         else:
-            print('Nenhum registro encontrado.')
+            processos.append(t)
+    return processos, documentos
 
-    @classmethod
-    def print_df(cls, df, mapa_espelhos, mapa_integras):
-        if df is None:
-            print('Nenhum df informado')
+
+def consultar_cli(termos: list[str], download_dir: str | Path, espelhos: bool = False,
+                  texto: bool = False, baixar: bool = False):
+    """Busca processos, registros ou documentos nos mapas locais e imprime o resultado."""
+    d = Path(download_dir)
+    necessarios = ['mapa_integras.json'] + (['mapa_espelhos.json'] if espelhos else [])
+    ausentes = [n for n in necessarios if not (d / n).is_file()]
+    if ausentes:
+        print(f"⚠️  Cache sem {', '.join(ausentes)} em {d.resolve()}.")
+        print("   Rode antes uma extração (--config) ou informe a pasta com --download-dir.")
+        return
+
+    processos, documentos = _classificar_termos(termos)
+    classe = UtilCkan if espelhos else UtilCkanIntegra
+    extrator = classe(processos=processos or None, documentos=documentos or None,
+                      download_dir=d, atualizar_cache_e_mapas=False)
+    itens = extrator.cruzar_espelhos_integras() if espelhos else extrator.consultar_mapa()
+    itens = sorted(itens, key=lambda r: (r.get('numero_registro', ''), r.get('data_publicacao', '')))
+
+    print(f'\n🔎 {len(itens)} registro(s) para: {", ".join(termos)}')
+    if itens:
+        extra = 'orgao' if espelhos else 'ministro'
+        print(f"  {'id_mapa':<38} {'processo':<18} {'seq_doc':>10}  {'zip':<14} {extra}")
+        for r in itens:
+            zip_ = r.get('arquivo_integra') or ''
+            marca = ('✓' if (extrator.integras_dir / zip_).is_file() else '✗') if zip_ else ' '
+            print(f"  {r.get('id_mapa', ''):<38} {str(r.get('processo', '')):<18} "
+                  f"{str(r.get('seq_documento') or ''):>10}  {zip_:<12}{marca:>2} {r.get(extra, '')}")
+        print('  (zip ✓ = em cache, ✗ = fora do cache)')
+    _imprimir_nao_encontrados(extrator.diagnosticar_documentos(
+        {str(r.get('seq_documento')) for r in itens if r.get('seq_documento') is not None}), limite=20)
+
+    if texto and itens:
+        if baixar:
+            extrator._param_cache = True  # permite baixar só os ZIPs das íntegras consultadas
+        textos = extrator.obter_integras()
+        for id_mapa, txt in textos.items():
+            print('─' * 65)
+            print(f'{id_mapa} ({len(txt):,} caracteres)')
+            print(UtilCkanBase._obter_trecho_texto(txt, inicio=600, fim=200))
+        if not textos and not baixar:
+            print('   Use --baixar para baixar os ZIPs que faltarem.')
+
+
+def _perguntar(texto: str, padrao: str = '') -> str:
+    sufixo = f' [{padrao}]' if padrao else ''
+    try:
+        resp = input(f'{texto}{sufixo}: ').strip()
+    except EOFError:
+        resp = ''
+    return resp or padrao
+
+
+def _perguntar_lista(texto: str, exemplo: str, sep: str = ',') -> list[str]:
+    resp = _perguntar(f'{texto} (ex.: {exemplo}; Enter = sem filtro)')
+    return [p.strip() for p in resp.split(sep) if p.strip()]
+
+
+def _perguntar_sim(texto: str, padrao: bool = False) -> bool:
+    resp = _perguntar(f'{texto} ({"S/n" if padrao else "s/N"})').lower()
+    if not resp:
+        return padrao
+    return resp in ('s', 'sim', 'y', 'yes')
+
+
+def assistente_yaml(caminho_yaml: Optional[str] = None):
+    """Cria um YAML de extração a partir de poucas perguntas e oferece executá-lo."""
+    if not yaml:
+        print("❌ O pacote 'pyyaml' não está instalado. Instale com: pip install pyyaml")
+        sys.exit(1)
+    print('═' * 65)
+    print('  Assistente de extração — Portal de Dados Abertos do STJ')
+    print('  Enter aceita o valor entre colchetes ou deixa o filtro vazio.')
+    print('═' * 65)
+
+    print('\nO que extrair?')
+    print('  1) íntegras: texto integral de acórdãos e decisões + metadados')
+    print('  2) espelhos: metadados ricos e ementa dos acórdãos (opcionalmente com a íntegra)')
+    tipo = 'espelhos' if _perguntar('Opção', '1') == '2' else 'integras'
+
+    print('\nFiltros (combinados com E; processos e documentos combinados com OU entre si):')
+    filtros: dict = {}
+    if anos := _perguntar_lista('Anos de publicação', '2024, 2025'):
+        filtros['anos'] = anos
+    if datas := _perguntar_lista('Datas de publicação', '2024-08-22, 22/08/2024'):
+        filtros['datas'] = datas
+    if classes := _perguntar_lista('Classes processuais', 'REsp, AREsp, HC'):
+        filtros['classes'] = classes
+    if processos := _perguntar_lista('Processos ou números de registro, separados por ";"',
+                                     'REsp 2045705; 202302829818', sep=';'):
+        filtros['processos'] = processos
+    if documentos := _perguntar_lista('Documentos (seq_documento)', '266239985, 146044158'):
+        filtros['documentos'] = [int(x) if x.isdigit() else x for x in documentos]
+    arq = _perguntar('Arquivo .csv/.parquet com uma coluna de documentos (Enter = nenhum)')
+    if arq:
+        filtros['arquivo_origem'] = arq
+        filtros['coluna_documentos'] = _perguntar('Nome da coluna com os documentos', 'seq_documento_acordao')
+    if tipo == 'espelhos':
+        if orgaos := _perguntar_lista('Órgãos julgadores (CE, S1–S3, T1–T6)', 'T1, T2'):
+            filtros['orgaos'] = [o.upper() for o in orgaos]
+    else:
+        print('Tipo de decisão: 1) acórdãos  2) decisões monocráticas  3) todos')
+        opcao = _perguntar('Opção', '1')
+        if opcao in ('1', '2'):
+            filtros['tipo_decisao'] = 'acordao' if opcao == '1' else 'decisao'
+
+    extracao: dict = {'tipo': tipo}
+    com_texto = True
+    if tipo == 'espelhos':
+        com_texto = _perguntar_sim('\nIncluir o texto integral (íntegra) de cada acórdão?', True)
+        extracao['incluir_integras'] = com_texto
+        extracao['incluir_ementas'] = True
+        extracao['incluir_decisoes'] = True
+    else:
+        extracao['incluir_texto'] = True
+    if com_texto:
+        extracao['descartar_sem_integra'] = _perguntar_sim('Descartar registros sem texto da íntegra?', True)
+    extracao['filtros'] = filtros
+
+    if not any(k in filtros for k in ('anos', 'datas', 'processos', 'documentos', 'arquivo_origem')):
+        print('\n⚠️  Sem filtro de ano, data, processo ou documento a extração cobre todo o acervo '
+              '(dezenas de GB de download).')
+        if not _perguntar_sim('Continuar mesmo assim?', False):
+            print('Nada foi gravado.')
             return
-        if len(df) == 0:
-            print('Nenhum registro encontrado')
-            return
-        print(df.head())
-        item = df.iloc[0]
-        print('-' * 55)
-        print(f'Exemplo de ementa ({item.get("id_mapa", "")}):')
-        print(f'>>> EMENTA: {str(item["ementa"])[:300]} [...]')
 
-        print('-' * 55)
-        print(f'Exemplo de decisão ({item.get("id_mapa", "")}):')
-        print(f'>>> DECISÃO: {str(item["decisao"])[:300]} [...]')
+    print()
+    download_dir = _perguntar('Pasta da cache de downloads', './downloads_stj')
+    arquivo_saida = _perguntar('Arquivo de saída (.parquet, .csv ou .feather)', './saidas/extracao.parquet')
+    caminho_yaml = caminho_yaml or _perguntar('Arquivo YAML a criar', 'extracao.yaml')
+    if os.path.isfile(caminho_yaml) and not _perguntar_sim(f"'{caminho_yaml}' já existe. Sobrescrever?", False):
+        print('Nada foi gravado.')
+        return
 
-        print('-' * 55)
-        print(f'Exemplo de integra ({item.get("id_mapa", "")}):')
-        print(f'>>> ÍNTEGRA: {str(item["integra"])[:200]} [...] {str(item["integra"])[-100:]}')
+    script = os.path.relpath(os.path.abspath(__file__))
+    nome = os.path.relpath(caminho_yaml)
+    conteudo = {
+        'config': {'download_dir': download_dir, 'atualizar_cache_e_mapas': True},
+        'saida': {'arquivo': arquivo_saida},
+        'extracoes': [extracao],
+    }
+    cabecalho = (
+        '# ==========================================================================\n'
+        f'# Extração do Portal de Dados Abertos do STJ (criado por --assistente em {datetime.now():%Y-%m-%d})\n'
+        f'# Contar:  python {script} --config {nome} --contar\n'
+        f'# Extrair: python {script} --config {nome}\n'
+        f'# Ver:     python {script} --config {nome} --view\n'
+        '# Caminhos relativos partem da pasta onde o comando é executado.\n'
+        '# ==========================================================================\n'
+    )
+    texto = cabecalho + yaml.safe_dump(conteudo, allow_unicode=True, sort_keys=False, default_flow_style=None)
+    Path(caminho_yaml).parent.mkdir(parents=True, exist_ok=True)
+    Path(caminho_yaml).write_text(texto, encoding='utf-8')
+    print(f"\n✅ YAML criado: {caminho_yaml}\n")
+    print(texto)
 
-        outros_dados = {c:v for c,v in item.items() if c not in {'id_mapa', 'ementa', 'decisao', 'integra'}}
-        print('-' * 55)
-        print(f'Outros dados ({item.get("id_mapa", "")}):')
-        print(outros_dados)
-        print('-' * 55)
-        print(f'Mapa do espelho: {mapa_espelhos[item.get("id_mapa", "")]}')
-        print('-' * 55)
-        print(f'Mapa da integra: {mapa_integras[item.get("id_mapa", "")]}')
-    
+    print('O que fazer agora? 1) contar  2) extrair  3) sair')
+    acao = _perguntar('Opção', '1')
+    if acao == '1':
+        executar_ckan_batch(caminho_yaml, somente_contar=True)
+        if _perguntar_sim('\nExtrair agora?', False):
+            executar_ckan_batch(caminho_yaml)
+    elif acao == '2':
+        executar_ckan_batch(caminho_yaml)
 
-if __name__ == '__main__':
-    """Exemplos de uso ou execução CLI."""
+
+_EXEMPLOS_CLI = """\
+exemplos:
+  python util_ckan.py --assistente                     cria um YAML de extração respondendo perguntas
+  python util_ckan.py --config extracao.yaml --contar  conta o que seria extraído
+  python util_ckan.py --config extracao.yaml           extrai e grava o arquivo de saída
+  python util_ckan.py --config extracao.yaml --view    mostra uma amostra do arquivo gerado
+  python util_ckan.py --info                           estado da cache em ./downloads_stj
+  python util_ckan.py --consultar "REsp 2045705" 202302829818 266239985 --texto
+
+guia: src/util_ckan.md | tutorial: src/ckan_playground/README.md
+"""
+
+
+def _criar_parser():
     import argparse
-    from pathlib import Path
+    parser = argparse.ArgumentParser(
+        prog='util_ckan.py',
+        description='Coletor do Portal de Dados Abertos do STJ (acórdãos, decisões, espelhos e íntegras).',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=_EXEMPLOS_CLI,
+    )
+    modo = parser.add_mutually_exclusive_group()
+    modo.add_argument('--config', metavar='YAML', help='executa as extrações do YAML')
+    modo.add_argument('--assistente', nargs='?', const='', metavar='YAML',
+                      help='cria um YAML de extração respondendo perguntas (e oferece executá-lo)')
+    modo.add_argument('--info', action='store_true', help='mostra o estado da cache local')
+    modo.add_argument('--consultar', nargs='+', metavar='TERMO',
+                      help='busca no mapa local: processo ("REsp 2045705"), registro (12 dígitos) '
+                           'ou documento (seq_documento)')
+    parser.add_argument('--contar', action='store_true', help='com --config: só conta o que seria extraído')
+    parser.add_argument('--view', action='store_true', help='com --config: mostra uma amostra do arquivo gerado')
+    parser.add_argument('--download-dir', default='./downloads_stj', metavar='PASTA',
+                        help='pasta da cache para --info e --consultar (padrão: ./downloads_stj)')
+    parser.add_argument('--espelhos', action='store_true', help='com --consultar: busca no mapa de espelhos')
+    parser.add_argument('--texto', action='store_true', help='com --consultar: mostra um trecho da íntegra')
+    parser.add_argument('--baixar', action='store_true',
+                        help='com --consultar --texto: baixa os ZIPs das íntegras que faltarem')
+    return parser
 
-    parser = argparse.ArgumentParser(description="Utilitários CKAN e CLI de extração em lote")
-    parser.add_argument("--config", type=str, help="Caminho para o arquivo YAML de configuração")
-    parser.add_argument("--view", action="store_true", help="Apenas visualizar o parquet final gerado sem re-extrair")
-    args, unknown = parser.parse_known_args()
+
+def main(argv: Optional[list[str]] = None):
+    parser = _criar_parser()
+    args = parser.parse_args(argv)
+
+    if (args.contar or args.view) and not args.config:
+        parser.error('--contar e --view exigem --config')
+    if args.contar and args.view:
+        parser.error('use --contar ou --view, não os dois')
+    if (args.espelhos or args.texto or args.baixar) and not args.consultar:
+        parser.error('--espelhos, --texto e --baixar exigem --consultar')
 
     if args.config:
-        yaml_path = args.config
-        if not os.path.isfile(yaml_path):
-            print(f"⚠️  Arquivo '{yaml_path}' não encontrado.")
-            resp = input("Deseja criar um arquivo de configuração com exemplo? (s/N): ").strip().lower()
-            if resp in ("s", "sim", "y", "yes"):
-                with open(yaml_path, "w", encoding="utf-8") as f:
-                    f.write(_YAML_EXEMPLO.format(nome_arquivo=os.path.basename(yaml_path)))
-                print(f"✅ Arquivo de exemplo criado em: '{yaml_path}'")
-                print("   Edite-o com suas configurações e rode o comando novamente.")
-            sys.exit(0)
-            
+        if not os.path.isfile(args.config):
+            print(f"⚠️  Arquivo '{args.config}' não encontrado.")
+            if _perguntar_sim('Criar com o assistente?', False):
+                assistente_yaml(args.config)
+            return
         if args.view:
-            exibir_view_ckan(yaml_path)
+            exibir_view_ckan(args.config)
         else:
-            executar_ckan_batch(yaml_path)
+            executar_ckan_batch(args.config, somente_contar=args.contar)
+    elif args.assistente is not None:
+        assistente_yaml(args.assistente or None)
+    elif args.info:
+        exibir_info_cache(args.download_dir)
+    elif args.consultar:
+        consultar_cli(args.consultar, args.download_dir, espelhos=args.espelhos,
+                      texto=args.texto, baixar=args.baixar)
     else:
-        print("💡 Dica: Use --config <arquivo.yaml> para rodar extração em lote.\n")
-        atualizar_mapas_e_cache = False
-        
-        # Exemplo 2: construir mapas e gerar dataset com um número de registro específico
-        ExemplosCKan.exemplo2(num_registro = '202302829818', atualizar_cache_e_mapas = atualizar_mapas_e_cache)
+        parser.print_help()
 
+
+if __name__ == '__main__':
+    main()

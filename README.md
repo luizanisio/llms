@@ -23,7 +23,9 @@ O código de treinamento, extração, comparação e avaliação está no pacote
 
 ---
 
-## 🧪 Experimente no Colab: mini experimento PUIL
+## 🧪 Experimente no Colab
+
+### Mini experimento PUIL (GPU)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/experimentos/puil-mini-experimento/puil_mini_colab.ipynb)
 
@@ -32,6 +34,16 @@ projeto: quatro treinos curtos do Qwen2.5-0.5B-Instruct (Full FT, QLoRA, transi�
 fusão do curriculum learning), a extração das respostas com vLLM e a comparação com o gabarito pelo
 pacote `lb-ds`. Requer GPU **L4 ou A100** no Colab e leva cerca de 1 hora. Detalhes em
 [`README_MINI_EXPERIMENTO.md`](./experimentos/puil-mini-experimento/README_MINI_EXPERIMENTO.md).
+
+### Dataset do STJ e reconstrução do summa (sem GPU)
+
+| Notebook | | Conteúdo |
+| :-- | :-- | :-- |
+| [`01_reconstrucao_summa.ipynb`](./src/ckan_playground/01_reconstrucao_summa.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/src/ckan_playground/01_reconstrucao_summa.ipynb) | Refaz o dataset do summa-experimento (22.471 acórdãos em 12 folds) a partir do Portal de Dados Abertos do STJ. Baixa cerca de 5 GB e leva perto de 1 hora |
+| [`02_exploracao_filtros.ipynb`](./src/ckan_playground/02_exploracao_filtros.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/src/ckan_playground/02_exploracao_filtros.ipynb) | Filtros do coletor `util_ckan.py` com exemplos pequenos, espelhos de acórdão e exploração do dataset do summa |
+
+Os dois usam o coletor [`util_ckan.py`](./src/util_ckan.py); o roteiro completo, com YAMLs prontos, está em
+[`src/ckan_playground/README.md`](./src/ckan_playground/README.md).
 
 ---
 

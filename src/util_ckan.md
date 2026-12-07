@@ -1,169 +1,129 @@
-# Guia de Uso: `util_ckan.py`
+# Guia de uso: `util_ckan.py`
 
-O script `util_ckan.py` foi projetado para facilitar a extração em lote e gerenciamento do acervo de jurisprudência (acórdãos) do STJ disponibilizado via CKAN. Ele lida automaticamente com downloads, caching e filtragem avançada de íntegras e espelhos.
+`util_ckan.py` coleta acórdãos e decisões do [Portal de Dados Abertos do STJ](https://dadosabertos.web.stj.jus.br)
+(API CKAN): baixa e mantém em cache os metadados, os textos integrais (íntegras) e os espelhos de
+acórdãos, indexa tudo em mapas locais, aplica filtros e grava datasets em `.parquet`, `.csv` ou `.feather`.
 
-Este guia rápido explica como utilizar o CLI para as extrações mais comuns e oferece uma visão geral para o uso em código através da classe base.
+Exemplos executáveis, do mais simples à reconstrução do dataset do summa-experimento:
+**[`ckan_playground/README.md`](ckan_playground/README.md)**.
 
-## 0. Entendendo o Mapeamento e Cruzamento (id_mapa)
+## 1. Mapas e `id_mapa`
 
-Para relacionar as informações do acervo de **Espelhos** (metadados estruturados) com as **Íntegras** (textos completos), o script cria uma chave composta única chamada `id_mapa`.
+Os dois conjuntos do CKAN são ligados por uma chave composta, o `id_mapa`:
 
-**Composição do `id_mapa`:**
-O `id_mapa` é gerado no formato `{numeroRegistro}.{dataPublicacao}.{tipoDeDecisao}`, onde a data de publicação é normalizada para o padrão `YYYYMMDD` e o tipo de decisão é padronizado (ex: ACORDAO, DECISAO). Exemplo: `202403674719.20250103.ACORDAO`.
+```
+{numero_registro}.{AAAAMMDD da publicação}.{tipo de decisão}   →   202403674719.20250103.ACÓRDÃO
+```
 
-**Como é feito o merge:**
-Quando você realiza uma extração de Espelhos e define `incluir_integras: true`, o script:
-1. Gera os dados do espelho e o `id_mapa` correspondente para cada registro.
-2. Consulta o cache local das Íntegras pelo mesmo `id_mapa`.
-3. Se houver correspondência, o texto integral é adicionado ao dataset final (junto com um campo booleano `tem_integra`).
+O tipo vem do CKAN em maiúsculas e com acento (`ACÓRDÃO`, `DECISÃO`). No filtro `tipo_decisao`
+ele é comparado sem acento e em minúsculas (`acordao`, `decisao`).
 
-**Dados Duplicados:**
-Em alguns casos, o CKAN pode fornecer múltiplos registros que acabam gerando o mesmo `id_mapa` (por exemplo, republicações ou decisões corrigidas na mesma data), publicação de mais de uma decisão para o processo no mesmo dia. Quando o script detecta essa colisão durante a indexação, ele **não descarta silenciosamente** a informação. Em vez disso:
-- Ele escolhe o primeiro registro.
-- Registra as ocorrências adicionais como duplicatas.
-- Salva relatórios (`mapa_integras_duplicados.json` ou `mapa_espelhos_duplicados.json`) no diretório de download. Isso permite que você investigue manualmente esse tipo de ocorrência no dataset original do Tribunal.
----
+Na extração de espelhos com `incluir_integras: true`, cada espelho é cruzado com a íntegra de
+mesmo `id_mapa`; o dataset ganha `tem_integra` e `integra`.
 
-## 1. Como funciona o cache?
+**Duplicatas.** Dois documentos do mesmo registro, do mesmo tipo e publicados no mesmo dia (por
+exemplo, um agravo interno e os embargos de declaração julgados juntos) geram o mesmo `id_mapa`.
+O mapa guarda o primeiro e registra os demais em `mapa_integras_duplicados.json` ou
+`mapa_espelhos_duplicados.json`, na pasta da cache. Quando um documento pedido pelo filtro
+`documentos` fica de fora por isso (ou por outro motivo), a extração em lote grava
+`<saida>_nao_encontrados.csv` com o motivo.
 
-Todos os arquivos baixados pelo `util_ckan.py` ficam armazenados por padrão na pasta `downloads_stj/`.
-Isso inclui:
-- **`metadados_integras/`**: JSONs mensais com a lista de decisões (usados para montar o mapa).
-- **`integras/`**: Arquivos ZIP contendo os textos dos documentos em `.txt`.
-- **`espelhos/`**: JSONs brutos extraídos do dataset de espelhos do CKAN.
-- **`mapa_integras.json` e `mapa_espelhos.json`**: Índices rápidos criados para acelerar extrações futuras sem ler milhares de arquivos.
+## 2. Cache e downloads
 
-Graças ao mapa e ao cache, ao rodar novamente uma extração para uma classe ou ano específico, os dados serão compilados em segundos, sem necessitar de downloads repetidos.
+Tudo fica na pasta `download_dir` (padrão `./downloads_stj`):
 
----
+| Caminho | Conteúdo |
+| :-- | :-- |
+| `metadados_integras/` | JSONs diários (ou mensais) com os metadados das íntegras |
+| `integras/` | ZIPs diários com um `.txt` por documento |
+| `espelhos/` | JSONs mensais de espelhos, um por órgão (`T2_20240831.json`) |
+| `mapa_integras.json`, `mapa_espelhos.json` | Índices locais usados nas consultas |
+| `*.info` | Registro de downloads que falharam (retentados conforme `atualizar_cache_e_mapas`) |
 
-## 2. Uso via CLI (Command Line Interface)
+O que é baixado:
 
-O formato principal de uso para pesquisa é via linha de comando, referenciando um arquivo de configuração YAML:
+- **Metadados das íntegras**: os dos anos de `anos`/`datas`, quando informados; sem esses
+  filtros, os de todos os anos (necessários para localizar processos e documentos).
+- **ZIPs**: só os que contêm os documentos selecionados, no momento em que os textos são lidos.
+- **Espelhos**: todos os meses dos órgãos selecionados. Os arquivos são organizados pelo mês de
+  inclusão, não de publicação, por isso o download não é filtrado por ano.
+
+`atualizar_cache_e_mapas` controla a atualização:
+
+| Valor | Comportamento |
+| :-- | :-- |
+| `true` (padrão) | Confere o CKAN, baixa o que falta ou mudou (tamanho ou data de alteração) e retenta falhas |
+| `false` / `null` | Usa só a cache local; nada é baixado, exceto se um mapa ainda não existir. Arquivos locais ainda não indexados (ex.: copiados para a pasta) entram no mapa |
+| número (minutos) | Atualiza os mapas se tiverem mais de N minutos ou se algum ano dos filtros (`anos`/`datas`) ainda não estiver no mapa; baixa ZIPs que faltarem; retenta falhas com mais de N minutos |
+
+Um ZIP corrompido na cache é baixado de novo quando o download está permitido. Arquivos já
+indexados que o STJ republique só entram no mapa com `atualizar_mapas(forcar=True)`.
+
+## 3. CLI
 
 ```bash
-python src/util_ckan.py --config config_extracao.yaml
+python util_ckan.py --assistente [extracao.yaml]      # cria o YAML respondendo perguntas
+python util_ckan.py --config extracao.yaml --contar   # conta o que seria extraído
+python util_ckan.py --config extracao.yaml            # extrai e grava a saída (+ resumo .md)
+python util_ckan.py --config extracao.yaml --view     # amostra do arquivo gerado
+python util_ckan.py --info [--download-dir PASTA]     # estado da cache
+python util_ckan.py --consultar "REsp 2045705" 202302829818 266239985 [--texto] [--baixar] [--espelhos]
 ```
 
-### Estrutura do `config_extracao.yaml`
+Sem argumentos, o script mostra a ajuda. No YAML, caminhos relativos partem da pasta onde o
+comando é executado. A estrutura do YAML, com todas as chaves, está na
+[referência rápida do playground](ckan_playground/README.md#9-referência-rápida-do-yaml).
 
-No YAML, você pode definir **blocos de extração**, combinando filtros variados para obter desde de anos completos até listas de processos muito específicos. 
+Formas aceitas no filtro `processos`:
 
-#### Formatos de Saída e Resumo EDA
+| Forma | Exemplo | Casa com |
+| :-- | :-- | :-- |
+| Classe e número | `"REsp 2045705"`, `"AgInt no AREsp 2340841"` | todas as publicações do processo (no espelho, pela classe principal ou completa) |
+| Número de registro | `"202302829818"` | todas as publicações do registro |
+| `[registro, data]` | `["202403674719", "2025-01-03"]` | publicações do dia |
+| `[registro, data, tipo]` | `["202403674719", "2025-01-03", "acordao"]` | uma publicação (tipo com ou sem acento, qualquer caixa) |
 
-O campo `saida.arquivo` no arquivo de configuração aceita extensões `.parquet`, `.feather` ou `.csv`. O script detectará automaticamente a extensão e salvará no formato nativo correspondente. 
-Além disso, toda vez que um dataset for exportado, um arquivo Markdown (`.md`) com o mesmo nome será gerado. Este arquivo contém um **resumo exploratório (EDA)** com as contagens das categorias dos campos que podem ser agrupados (como ministros, classes processuais, órgãos e ramos do direito).
+Lógica dos filtros: filtros diferentes se combinam com **E**; `processos` e `documentos` se
+combinam com **OU** entre si. `classes` casa a palavra inteira (`REsp` pega `EDcl no REsp`, não `AREsp`).
+Com `tipo_decisao: "acordao"`, as decisões monocráticas dos processos pedidos ficam de fora.
 
-#### Exemplo A: Extração Simples de Íntegras
-Extrair as íntegras (textos) de todos os processos da classe "AREsp" e "REsp" nos anos de 2023 e 2024.
+## 4. Uso em código
 
-```yaml
-atualizar_cache_e_mapas: true
-download_dir: "downloads_stj"
-
-extracoes:
-  - tipo: "integras"
-    incluir_texto: true
-    filtros:
-      anos:
-        - "2023"
-        - "2024"
-      classes:
-        - "AREsp"
-        - "REsp"
-    saida: "dados/acordaos_23_24.parquet"
-```
-
-#### Exemplo B: Extração de Espelhos
-Extrair apenas os espelhos (metadados detalhados de julgamento, votação e classes), focando em uma data específica.
-
-```yaml
-atualizar_cache_e_mapas: true
-download_dir: "downloads_stj"
-
-extracoes:
-  - tipo: "espelhos"
-    incluir_integras: false   # Não cruza com mapa de integras
-    incluir_ementas: true
-    incluir_decisoes: true
-    filtros:
-      datas:
-        - "2024-03-15"
-      tipo_decisao: "acordao"
-    saida: "dados/espelhos_15_marco.parquet"
-```
-
-#### Exemplo C: Extração Conjunta (Espelhos + Íntegras)
-Cruzamento poderoso: puxa os metadados ricos do espelho e o texto longo da íntegra em uma única tabela. E filtrando dinamicamente por processos.
-
-```yaml
-atualizar_cache_e_mapas: false   # Usa só o que tem em cache local
-download_dir: "downloads_stj"
-
-extracoes:
-  - tipo: "espelhos"
-    incluir_integras: true       # Cruza os espelhos com o texto das íntegras
-    filtros:
-      processos:
-        - "REsp 2274350"         # Por classe e número
-        - "202403674719"         # Apenas o número do registro
-        - "AREsp 2831077"
-        - ["202403674719", "2025-01-03"] # Número de registro em uma publicacao
-        - ["202403674719", "2025-01-03", "ACÓRDÃO"] # Número de registro em uma publicacao de um tipo
-    saida: "dados/amostra_conjunta.parquet"
-```
-
-> **Dica**: O filtro `processos` permite desambiguação para casos onde o mesmo processo tem múltiplas publicações. Para usar no código, você pode passar as tuplas `("REsp 123", "2023-01-01")` ou `("REsp 123", "2023-01-01", "acordao")`. Pelo CLI, a desambiguação automática cruza o número/processo e traz todas as ocorrências mapeadas.
-
----
-
-## 3. Uso Direto via Código (Classes base)
-
-Para quem precisa inserir o CKAN numa pipeline customizada (como num notebook de análise), as classes `UtilCkanIntegra` e `UtilCkan` facilitam bastante:
-
-### Extrair Apenas Íntegras
 ```python
-from util_ckan import UtilCkanIntegra
+from util_ckan import UtilCkan, UtilCkanIntegra
 
-# Inicializa o utilitário já com os filtros desejados
+# Íntegras (texto integral + metadados)
 integra = UtilCkanIntegra(
-    processos={"REsp 2274350", "202403674719"},
-    anos={"2024"},
-    download_dir="downloads_stj"
+    processos={"REsp 2045705", "202403674719"},
+    anos={"2024", "2025"},
+    download_dir="downloads_stj",
 )
+itens = integra.consultar_mapa()                 # registros do mapa, sem ler textos
+textos = integra.obter_integras()                # {id_mapa: texto}; baixa só os ZIPs necessários
+df = integra.gerar_dataset_integras("saidas/integras.parquet")
 
-# Salva diretamente em um DataFrame Parquet
-df_textos = integra.gerar_dataset_integras(
-    caminho_saida="textos_filtrados.parquet", 
-    incluir_texto=True
-)
+# Espelhos (metadados ricos e ementa), opcionalmente com a íntegra
+ckan = UtilCkan(classes={"HC", "RHC"}, datas={"2024-08-22"}, orgaos=["T5", "T6"],
+                download_dir="downloads_stj")
+df = ckan.gerar_dataset_espelhos("saidas/hc_rhc.parquet", incluir_integras=True)
 
-# Ou manipule em memória como um dicionário {id_mapa: texto}
-dict_textos = integra.obter_integras()
+ckan.obter_duplicados(df)                        # duplicatas dos id_mapa do DataFrame
+ckan.diagnosticar_documentos(encontrados=set())  # motivo de cada documento do filtro fora do resultado
 ```
 
-### Extrair Espelhos (Opcionalmente com Íntegras)
-```python
-from util_ckan import UtilCkan
+Parâmetros dos construtores: `anos`, `datas`, `classes`, `processos`, `documentos`,
+`tipos_decisao`, `download_dir`, `atualizar_cache_e_mapas`, `timeout`; `UtilCkan` também aceita
+`orgaos` e `colunas` (campos do espelho; padrão em `COLUNAS_ESPELHO_PADRAO`).
 
-# Classe UtilCkan lida com espelhos
-ckan = UtilCkan(
-    classes={"HC", "RHC"},
-    datas={"2023-11-17"},
-    download_dir="downloads_stj"
-)
+O filtro `orgaos` usa o órgão julgador informado em cada espelho (`nomeOrgaoJulgador`), não o
+nome do arquivo: o portal já publicou, no lugar de um órgão, o arquivo de outro (por exemplo,
+`T1_20240430.json` com espelhos da Segunda Turma). A indexação avisa quando isso acontece.
 
-# Traz os espelhos ricos + a flag 'tem_integra' e o texto se cruzar
-df_completo = ckan.gerar_dataset_espelhos(
-    incluir_integras=True, 
-    caminho_saida="hc_rhc_completo.parquet"
-)
+## 5. Testes
+
+[`util_ckan_teste.py`](util_ckan_teste.py) roda de qualquer pasta e grava apenas em `ckan_playground/`:
+
+```bash
+python src/util_ckan_teste.py                    # offline, com cache sintética temporária
+CKAN_TESTE_REDE=1 python src/util_ckan_teste.py  # inclui integração com dados reais
 ```
-
-## Dicas Rápidas e Pegadinhas
-
-- **Sintaxe YAML**: No YAML de configuração, tanto faz usar o formato de bloco (`- item`) ou de lista embutida (`[item]`). Exemplo: `processos: ["AREsp 123", "REsp 456"]` funciona exatamente da mesma forma que colocar uma lista clássica um embaixo do outro.
-- **Lógica OU (OR)**: Se você informar `processos` E `documentos` na mesma extração, a ferramenta traz os registros que baterem com **qualquer um dos dois**. Basta estar na lista de documentos ou na lista de processos para ser extraído.
-- **Cuidado com o `tipo_decisao`!**: O STJ separa acórdãos de decisões monocráticas. Se você informar uma lista de processos específicos e também colocar `tipo_decisao: "acordao"`, qualquer decisão monocrática ("DECISÃO") desses processos será barrada pelo filtro e **não** será extraída. Se quiser todos os documentos daquele processo, remova o filtro de `tipo_decisao`.
-- **Análise de Duplicatas**: Durante a geração dos mapas em cache, o script valida se os dados do CKAN não mandaram o mesmo `id_mapa` múltiplas vezes. Sempre que isso ocorre, um relatório automático é salvo em `downloads_stj/mapa_integras_duplicados.json` ou `mapa_espelhos_duplicados.json` detalhando a origem para ser validado.
-- **Dedução Automática de Anos**: Se você passar uma lista de `processos` no YAML mas esquecer de passar os `anos`, o código irá inspecionar o mapa mais recente, deduzir em quais anos os processos caem, e baixar apenas os ZIPs pesados necessários para aquele texto.

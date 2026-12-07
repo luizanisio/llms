@@ -52,5 +52,4 @@ antes e depois do treino. Para rodar o pipeline real do projeto no Colab, use o 
 | Arquivo | O que faz |
 |---|---|
 | `util_agentes.py` | Protótipo de orquestração de agentes com base de conhecimento (`<BASE_CONHECIMENTO>`), serviços e tarefa (`<TAREFA>`), com recuperação por TF-IDF (`scikit-learn`, opcional). Diagrama das classes em [`util_agentes-diagramas.md`](util_agentes-diagramas.md). |
-| `util_ckan_teste.py` | Testes unitários (`unittest`) de [`src/util_ckan.py`](../src/util_ckan.py): filtros do `UtilCkan` e obtenção de íntegras pelo `UtilCkanIntegra`. Precisa dos dados do CKAN baixados (ver [`src/util_ckan.md`](../src/util_ckan.md)). Roda de qualquer pasta: `python src2/util_ckan_teste.py`. |
 | `dummy_input.csv` | Exemplo mínimo de arquivo de divisão por dificuldade (`id`, `dificuldade`, `soma_pontuacoes`). |

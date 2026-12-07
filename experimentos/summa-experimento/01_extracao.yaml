@@ -62,8 +62,12 @@ saida:
     fold: fold
 
 # --- Sequência de Extrações ---
-# Esperados nas duas extrações 22237 - mas 202 do grupo 1 são decisões e não acórdãos
-# - 1090 sem íntegra
+# Resultado esperado (cache de junho/2026): 23.355 linhas
+# - grupo 1: 21.798 dos 22.000 documentos do CSV; os outros 202 são colisões de id_mapa
+#   (dois acórdãos do mesmo registro publicados no mesmo dia; o mapa guarda um deles) e
+#   aparecem em <saida>_nao_encontrados.csv com o motivo "id_mapa duplicado"
+# - grupo 2: 1.557 acórdãos de 2026-05-25, dos quais 1.089 sem texto no ZIP publicado
+# Diferenças para o parquet do experimento: src/ckan_playground/README.md, seção 8
 extracoes:
   # Grupo 1: Extração dinâmica a partir de um parquet anterior e preservando do merge
   - tipo: "integras"

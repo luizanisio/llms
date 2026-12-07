@@ -15,6 +15,7 @@ Fonte: https://github.com/luizanisio/llms/tree/main/src
 | File / Module | Role |
 |---|---|
 | `util_ckan.py` | CKAN dataset loading and API interaction (coleta do dataset STJ / Summa) |
+| `util_ckan_teste.py` | Testes do `util_ckan.py`: offline com cache sintética e de integração com dados reais (grava só em `ckan_playground/`) |
 
 ### Módulos movidos para o pacote `lb-ds`
 
@@ -55,6 +56,9 @@ Os testes das utilidades de treino, comparação e avaliação estão em `lb-ds/
 | File | Description |
 |---|---|
 | `util_ckan.md` | Documentation for the CKAN data handling utilities |
+| [`ckan_playground/README.md`](ckan_playground/README.md) | Tutorial do `util_ckan.py` com YAMLs prontos, do dataset de um processo à reconstrução do dataset do summa-experimento |
+| [`ckan_playground/01_reconstrucao_summa.ipynb`](ckan_playground/01_reconstrucao_summa.ipynb) | Notebook que reconstrói o dataset do summa-experimento a partir das listas de documentos versionadas |
+| [`ckan_playground/02_exploracao_filtros.ipynb`](ckan_playground/02_exploracao_filtros.ipynb) | Notebook com os filtros do `util_ckan.py`, espelhos de acórdão e exploração do dataset do summa |
 | [`README_lb-ds.md`](README_lb-ds.md) | Uso do pacote `lb-ds` neste projeto, correspondência dos comandos antigos e verificações das separações |
 
 Documentação do treinamento (antigos `treinar.md`, `treinar_unfreeze_fusao.md` e

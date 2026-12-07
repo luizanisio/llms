@@ -217,9 +217,13 @@ experimentos/summa-experimento/**.parquet
 experimentos/summa-experimento/dados/*
 !experimentos/summa-experimento/dados/divisao_Qwen235b_Qwen7b.csv
 !experimentos/summa-experimento/dados/divisao_Qwen235b_Qwen7b_blocos.csv
+!experimentos/summa-experimento/dados/filtro_documentos_experimento_summa.csv
+!experimentos/summa-experimento/dados/filtro_documentos_experimento_summa_fold12.csv
 experimentos/summa-experimento/saida**
 **log_openai_resposta_bruta.txt
 **downloads_stj**
+src/ckan_playground/saidas/
+src/ckan_playground/_teste_*/
 
 *.lnk
 *.lock

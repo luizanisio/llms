@@ -1,0 +1,29 @@
+# ==========================================================================
+# Exemplo 2 — acórdãos de HC e RHC publicados em um dia, com colunas escolhidas
+# Executar a partir de src/ckan_playground:
+#   python ../util_ckan.py --config 02_uma_data.yaml --contar
+#   python ../util_ckan.py --config 02_uma_data.yaml
+# ==========================================================================
+config:
+  download_dir: "./downloads_stj"
+  atualizar_cache_e_mapas: true
+
+saida:
+  arquivo: "./saidas/02_uma_data.parquet"
+  # Colunas do arquivo final (nome no CKAN: nome na saída). Sem esta chave, todas são mantidas.
+  colunas_ckan:
+    seq_documento_acordao: id
+    processo: processo
+    sg_classe: classe
+    ministro: ministro
+    dt_publicacao: dt_publicacao
+    integra: texto
+
+extracoes:
+  - tipo: "integras"
+    incluir_texto: true
+    descartar_sem_integra: true      # remove acórdãos cujo texto não foi publicado no ZIP
+    filtros:
+      datas: ["2024-08-22"]          # também aceita 22/08/2024 e 20240822; o ano limita os metadados
+      classes: ["HC", "RHC"]         # palavra inteira: "HC" não casa "RHC"
+      tipo_decisao: "acordao"        # acordao | decisao (sem a chave: os dois)

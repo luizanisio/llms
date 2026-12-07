@@ -2,12 +2,20 @@
 
 O primeiro passo é extrair os textos dos acórdãos do portal de dados abertos do STJ. Utilizamos o CKAN para gerar um arquivo `.parquet` com os metadados e os textos selecionados.
 
-Usando o script `util_ckan.py`, utilizamos o arquivo de configuração da extração (`config_extracao.yaml`) para gerar o arquivo `.parquet` contendo os textos extraídos e os metadados dos processos.
+Usando o script `util_ckan.py`, utilizamos o arquivo de configuração da extração (`01_extracao.yaml`) para gerar o arquivo `.parquet` contendo os textos extraídos e os metadados dos processos.
 
 **Comando:**
 ```bash
-python ../../src/util_ckan.py --config config_extracao.yaml
+python ../../src/util_ckan.py --config 01_extracao.yaml --contar   # só conta
+python ../../src/util_ckan.py --config 01_extracao.yaml
 ```
+
+As listas de documentos de cada fold estão em `dados/filtro_documentos_experimento_summa.csv` (folds 1–11)
+e `dados/filtro_documentos_experimento_summa_fold12.csv` (fold 12). Para reconstruir o dataset exato a
+partir delas, use o notebook [`01_reconstrucao_summa.ipynb`](../../src/ckan_playground/01_reconstrucao_summa.ipynb),
+que também roda no Colab, sem GPU: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/luizanisio/llms/blob/main/src/ckan_playground/01_reconstrucao_summa.ipynb)
+Volume, comparação com o parquet usado no experimento e diferenças esperadas:
+[reconstruindo o dataset do summa-experimento](../../src/ckan_playground/README.md#8-reconstruindo-o-dataset-do-summa-experimento).
 
 **Composição dos dados:**
 - **Grupo 1:** Dados selecionados para o experimento com 22k documentos estratificados com distância do cosseno de no mínimo `0.15` usando o modelo Athos do STJ.

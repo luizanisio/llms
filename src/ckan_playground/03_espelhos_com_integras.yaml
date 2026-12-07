@@ -1,0 +1,22 @@
+# ==========================================================================
+# Exemplo 3 — espelhos (metadados ricos e ementa) de um órgão em um dia, com a íntegra
+# Executar a partir de src/ckan_playground:
+#   python ../util_ckan.py --config 03_espelhos_com_integras.yaml --contar
+#   python ../util_ckan.py --config 03_espelhos_com_integras.yaml
+# ==========================================================================
+config:
+  download_dir: "./downloads_stj"
+  atualizar_cache_e_mapas: true
+
+saida:
+  arquivo: "./saidas/03_espelhos_com_integras.parquet"
+  # sem colunas_ckan: mantém todas as colunas do espelho (teseJuridica, referenciasLegislativas, ...)
+
+extracoes:
+  - tipo: "espelhos"
+    incluir_integras: true           # cruza cada espelho com a íntegra pelo id_mapa
+    incluir_ementas: true
+    incluir_decisoes: false
+    filtros:
+      orgaos: ["T2"]                 # CE, S1–S3, T1–T6; baixa todos os meses dos órgãos escolhidos
+      datas: ["2024-08-22"]
