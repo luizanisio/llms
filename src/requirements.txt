@@ -52,7 +52,7 @@ seaborn==0.13.2
 # em modo editável DEPOIS deste arquivo: pip install -e ../lb-ds (a partir da raiz llms/).
 # Se a versão do editável diferir da fixada aqui, um novo pip install -r a troca pela do PyPI.
 # O treino (lbds-treinar) usa o stack fixado neste arquivo; por isso o extra [treino] não é necessário.
-lb-ds==0.2.0
+lb-ds==0.2.1
 # bert_score: métricas BERTScore do lb-ds usando o torch deste ambiente
 # rouge-score: também usado diretamente pelo treino (lbds.treinamento.config)
 bert_score==0.3.13
