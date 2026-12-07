@@ -1,9 +1,14 @@
-# LLMs 2025
+# LLMs 2025-2027
 
 Este repositório contém pacotes e utilitários para treinamento, avaliação, uso e comparação de Large Language Models (LLMs), com foco inicial na família Gemma, Qwen, Deepseek e Llama.
-- o repositório está armazenando códigos usados em pesquisa científica na área de inteligência artificial e está sendo atualizado constantemente, mas pode não refletir as versões atuais em alguns momentos.
+- o repositório está armazenando códigos usados no meu mestrado em informática, na área de inteligência artificial, e está sendo atualizado constantemente, então pode não refletir as versões atuais em alguns momentos.
 - ao final do experimento, uma tag será gerada para congelar o código que vai refletir fielmente o que foi utilizado na pesquisa.
 - os exemplos para uso em notebooks na nuvem são simples, o iteal é baixar o projeto em um env específico e fazer os experimentos no computador.
+
+## 📄 Trabalhos relacionados
+
+- **SAC 2027** — *Decomposing the Curriculum Effect in LLM Fine-Tuning: A Controlled Study of Progressive Strategies Across Domains and Languages* (42nd ACM/SIGAPP Symposium on Applied Computing, no prelo). Pacote de replicação congelado, com configurações, resultados agregados e figuras dos 28 protocolos de fine-tuning progressivo nos três cenários (acórdãos do STJ, PubMed 20k RCT e SemClinBr): [curriculum-effect-sac2027](https://github.com/luizanisio/curriculum-effect-sac2027).
+- **PROPOR 2026** — *Agent Orchestration - LLM for Legal Metadata Extraction: A Comparative Analysis of Efficiency and Precision* (17th International Conference on Computational Processing of Portuguese, ACL Anthology). Pipeline multiagente JAMEX para extração de metadados de acórdãos do STJ, com o baseline de prompt único, o preparo dos dados e a avaliação: [agent-orchestration-2026](https://github.com/luizanisio/agent-orchestration-2026).
 
 ## 📁 Estrutura do Projeto
 
@@ -108,6 +113,22 @@ lbds-avaliar  --grupos juiz:llm humanos:humano --bayes   # juiz LLM × humanos
 ```
 Veja o README do pacote para o passo a passo com exemplos.
 
+
+## Agradecimentos
+
+À **Pontifícia Universidade Católica do Paraná (PUCPR)** e ao Programa de Pós-Graduação em
+Informática (PPGIa), onde este trabalho é desenvolvido como parte do mestrado do autor, sob
+orientação do **Prof. Dr. Jean Paul Barddal** e do **Prof. Dr. Emerson Cabrera Paraiso**.
+
+Ao **Superior Tribunal de Justiça (STJ)**, pela publicação das decisões e dos metadados no
+[Portal de Dados Abertos](https://dadosabertos.web.stj.jus.br/group/jurisprudencia).
+
+Ao **Dr. Amilar Domingos Moreira Martins**, autor do SUMMA, o resumo estruturado de acórdãos usado no
+[`summa-experimento`](./experimentos/summa-experimento/README_SUMMA_EXPERIMENTO.md): a tarefa, o prompt de extração e
+o esquema de 16 campos. Mestre e doutor com trabalhos em direito e inteligência artificial: a dissertação de mestrado
+[*Agrupamento automático de documentos jurídicos com uso de inteligência artificial*](https://repositorio.idp.edu.br/entities/publication/25bc7ca9-a2c3-4d50-9d32-9c6d0d71ce1c)
+(IDP, 2018) e a tese de doutorado *Limites Constitucionais à Inteligência Artificial e Limites dos Limites*. Trabalhos do autor no
+[perfil](https://www.escavador.com/sobre/277362353/amilar-domingos-moreira-martins).
 
 ## Desenvolvimento e uso de IA
 

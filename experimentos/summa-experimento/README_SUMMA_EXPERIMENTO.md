@@ -1,3 +1,10 @@
+> **Autoria do SUMMA.** O SUMMA, resumo estruturado de acórdãos usado neste experimento (a tarefa, o prompt de
+> extração em `dados/prompt_summa_raw.txt` e o esquema de 16 campos), é de autoria do **Dr. Amilar Domingos Moreira
+> Martins**, mestre e doutor com trabalhos em direito e inteligência artificial: a dissertação de mestrado
+> [*Agrupamento automático de documentos jurídicos com uso de inteligência artificial*](https://repositorio.idp.edu.br/entities/publication/25bc7ca9-a2c3-4d50-9d32-9c6d0d71ce1c)
+> (IDP, 2018) e a tese de doutorado *Limites Constitucionais à Inteligência Artificial e Limites dos Limites*. Trabalhos do autor no
+> [perfil](https://www.escavador.com/sobre/277362353/amilar-domingos-moreira-martins).
+
 # Passo 01 - Dataset
 
 O primeiro passo é extrair os textos dos acórdãos do portal de dados abertos do STJ. Utilizamos o CKAN para gerar um arquivo `.parquet` com os metadados e os textos selecionados.
