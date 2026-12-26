@@ -11,8 +11,9 @@ coluna 'alvo' da divisão não vale para ele. Desenho da análise: README_SUMMA_
 O que o script faz:
   - Protocolos treinados: lê o 05_extracao_<p>_teste.yaml, troca só o filtro e a saída e roda
     o lbds-extrair, um processo por protocolo. O YAML derivado é temporário e não fica gravado.
-  - a (zero-shot), prof (professor) e base (GPT-5): já têm o fold 12 extraído. São recortados
-    das saídas completas de ./saida, sem nova inferência.
+  - a (zero-shot), prof (professor), base (GPT-5) e sabia5 (Sabiá-5): são recortados das saídas
+    de ./saida, sem nova inferência. A do Sabiá-5 vem do 02_summa_sabia5.yaml (API), que precisa
+    ser executado antes e só tem o fold 12.
   - Confere os 471 IDs de cada saída e registra a execução em saida12/extracoes_fold12.csv.
 
 Saídas em ./saida12, com o sufixo _fold12. A pasta ./saida é apenas lida.
@@ -51,12 +52,15 @@ ARQUIVO_CONTROLE = os.path.join(PASTA_FOLD12, 'extracoes_fold12.csv')
 YAML_ORIGEM = '05_extracao_{protocolo}_teste.yaml'
 SAIDA_PROTOCOLO = 'saida_qwen7b({protocolo})_fold12.parquet'
 
-# Extrações completas que já contêm o fold 12: {protocolo: (origem em ./saida, saída em ./saida12)}
+# Extrações da etapa 02 que contêm o fold 12: {protocolo: (origem em ./saida, saída em ./saida12)}
 RECORTES = {
     'a': ('saida_qwen7b.parquet', 'saida_qwen7b(a)_fold12.parquet'),
     'prof': ('saida_or_235b.parquet', 'saida_or_235b(prof)_fold12.parquet'),
     'base': ('saida_oa_gpt5.parquet', 'saida_oa_gpt5(base)_fold12.parquet'),
+    'sabia5': ('saida_sabia5.parquet', 'saida_sabia5(sabia5)_fold12.parquet'),
 }
+# YAML que gera a origem, para a mensagem de erro quando ela falta ou está incompleta
+YAML_RECORTE = {'sabia5': '02_summa_sabia5.yaml'}
 
 # Tempo para o lbds-extrair gravar o parcial e liberar a GPU quando o job é interrompido
 ESPERA_INTERRUPCAO_S = 90
@@ -157,12 +161,13 @@ def validar_protocolo(protocolo, ids):
     """
     if protocolo in RECORTES:
         origem = os.path.join(PASTA_ORIGEM, RECORTES[protocolo][0])
+        dica = f' (rode: lbds-extrair --config {YAML_RECORTE[protocolo]})' if protocolo in YAML_RECORTE else ''
         if not os.path.isfile(origem):
-            return origem, [f'arquivo não encontrado: {origem}']
+            return origem, [f'arquivo não encontrado: {origem}{dica}']
         chaves = set(pd.read_parquet(origem, columns=['chave'])['chave'].astype(str).str.strip())
         faltam = len(ids - chaves)
         return f'recorte de saida/{RECORTES[protocolo][0]}', (
-            [f'{faltam} documentos do fold 12 ausentes em {origem}'] if faltam else [])
+            [f'{faltam} documentos do fold 12 ausentes em {origem}{dica}'] if faltam else [])
 
     from lbds.extracao.batch import carregar_config, validar_config
     with yaml_temporario(protocolo) as caminho, contextlib.redirect_stdout(io.StringIO()):
