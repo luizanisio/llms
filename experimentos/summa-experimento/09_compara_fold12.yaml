@@ -1,0 +1,424 @@
+# ==========================================================================
+# Comparação: Fold 12 (teste final)
+# ==========================================================================
+# Fold 12: 471 acórdãos publicados em 25/05/2026, posteriores ao cutoff de todos
+#   os modelos. O fold inteiro é teste; a coluna `alvo` da divisão não vale aqui.
+# Mesmos modelos, campos e métricas do 06_compara_todos.yaml. Mudam:
+#   entradas ...... saida12/ (geradas por 08_avalia_fold12.py)
+#   filtro ........ a lista dos 471 documentos, e não a divisão (que tem 469)
+#   recortes ...... os 2 confirmatórios + D1/D1a/D1b como controle negativo
+#   ROPE .......... a do teste principal, sem recalibrar
+#   saída ......... compara12/, separada porque o cache de JSONs é identificado
+#                   pelo nome do parquet e ignora o filtro
+# Protocolos fora dos recortes entram só nas tabelas e gráficos descritivos.
+# Desenho e leitura dos resultados: README_SUMMA_EXPERIMENTO.md, seção 7.
+# Executar com: lbds-comparar --config 09_compara_fold12.yaml
+# ==========================================================================
+
+# --- Miscelânea ---
+misc:
+  pastas_base:
+    - /students/luiz.abatitucci/llms/experimentos/summa-experimento
+    - /mnt/d/wsl_dev/llms/experimentos/summa-experimento
+    - /opt/app-root/src/luiz/llms/experimentos/summa-experimento
+    - /mnt/d/wsl/llms/experimentos/summa-experimento
+
+# Configuração Global de Saída
+saida:
+  pasta: "compara12/analises_comparacao_summa_fold12"
+  pasta_parquet: "compara12/"
+  arquivo_base: "comparacao_summa(fold12)"
+  regerar_planilha_base: true
+  linguagem_graficos: "en"
+
+# Configurações de Execução
+execucao:
+  max_workers: 40
+  teste_rapido: false
+  gerar_graficos: true
+  llm_as_a_judge: false
+  analise_estatistica: true
+  ignorar_erro_extracao: false
+
+# Modelo Base (Gabarito/Referência)
+modelo_base:
+  arquivo: "saida12/saida_or_235b(prof)_fold12.parquet"
+  rotulo: "Qwen235b"
+  alias: "Prof"
+  familia: "Qwen-235B"
+
+# Modelos Comparados
+modelos_comparacao:
+  # --- A: zero-shot (sem ajuste fino) ---
+  - arquivo: "saida12/saida_qwen7b(a)_fold12.parquet"
+    rotulo: "Qwen7B"
+    alias: "A"
+    familia: "Qwen-7B"
+    baseline: true
+  # --- B: LoRA 4b direto, dados completos (sem CL) ---
+  - arquivo: "saida12/saida_qwen7b(b)_fold12.parquet"
+    rotulo: "Qwen7B(b)"
+    alias: "B"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(b)"
+  # --- B16: LoRA 16b direto, dados completos (sem CL) ---
+  - arquivo: "saida12/saida_qwen7b(b16)_fold12.parquet"
+    rotulo: "Qwen7B(b16)"
+    alias: "B16"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(b16)"
+  # --- B16R8: LoRA 16b r=8 direto, dados completos (sem CL) ---
+  - arquivo: "saida12/saida_qwen7b(b16r8)_fold12.parquet"
+    rotulo: "Qwen7B(b16r8)"
+    alias: "B16R8"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(b16r8)"
+  # --- C: Full FT 16b direto, dados completos (sem CL) ---
+  - arquivo: "saida12/saida_qwen7b(c)_fold12.parquet"
+    rotulo: "Qwen7B(c)"
+    alias: "C"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(c)"
+  # --- D1: CL por etapas + escalonamento FF→LoRA ---
+  - arquivo: "saida12/saida_qwen7b(d1)_fold12.parquet"
+    rotulo: "Qwen7B(d1)"
+    alias: "D1"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d1)"
+  # --- D1a: réplica do D1 (controle negativo) ---
+  - arquivo: "saida12/saida_qwen7b(d1a)_fold12.parquet"
+    rotulo: "Qwen7B(d1a)"
+    alias: "D1a"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d1a)"
+  # --- D1b: réplica do D1 (controle negativo) ---
+  - arquivo: "saida12/saida_qwen7b(d1b)_fold12.parquet"
+    rotulo: "Qwen7B(d1b)"
+    alias: "D1b"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d1b)"
+  # --- D2: CL por etapas + escalonamento LoRA→FF ---
+  - arquivo: "saida12/saida_qwen7b(d2)_fold12.parquet"
+    rotulo: "Qwen7B(d2)"
+    alias: "D2"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d2)"
+  # --- D3: CL acumulado (3 etapas) + escalonamento FF→LoRA ---
+  - arquivo: "saida12/saida_qwen7b(d3)_fold12.parquet"
+    rotulo: "Qwen7B(d3)"
+    alias: "D3"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d3)"
+  # --- D4: CL acumulado (3 etapas) + escalonamento LoRA→FF ---
+  - arquivo: "saida12/saida_qwen7b(d4)_fold12.parquet"
+    rotulo: "Qwen7B(d4)"
+    alias: "D4"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d4)"
+  # --- D5: Escalonamento FF→LoRA sem CL (dados completos) ---
+  - arquivo: "saida12/saida_qwen7b(d5)_fold12.parquet"
+    rotulo: "Qwen7B(d5)"
+    alias: "D5"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d5)"
+  # --- D6: Escalonamento LoRA→FF sem CL (dados completos) ---
+  - arquivo: "saida12/saida_qwen7b(d6)_fold12.parquet"
+    rotulo: "Qwen7B(d6)"
+    alias: "D6"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d6)"
+  # --- D7: CL por etapas, LoRA-only 4b ---
+  - arquivo: "saida12/saida_qwen7b(d7)_fold12.parquet"
+    rotulo: "Qwen7B(d7)"
+    alias: "D7"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d7)"
+  # --- D8: CL acumulado, LoRA-only 4b ---
+  - arquivo: "saida12/saida_qwen7b(d8)_fold12.parquet"
+    rotulo: "Qwen7B(d8)"
+    alias: "D8"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d8)"
+  # --- D9: Anti-CL por etapas, LoRA-only 4b ---
+  - arquivo: "saida12/saida_qwen7b(d9)_fold12.parquet"
+    rotulo: "Qwen7B(d9)"
+    alias: "D9"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d9)"
+  # --- D10: Anti-CL acumulado, LoRA-only 4b ---
+  - arquivo: "saida12/saida_qwen7b(d10)_fold12.parquet"
+    rotulo: "Qwen7B(d10)"
+    alias: "D10"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d10)"
+  # --- D11: CL acumulado granular (10 etapas) + FF→LoRA ---
+  - arquivo: "saida12/saida_qwen7b(d11)_fold12.parquet"
+    rotulo: "Qwen7B(d11)"
+    alias: "D11"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d11)"
+  # --- D12: CL acumulado granular (10 etapas) + LoRA→FF ---
+  - arquivo: "saida12/saida_qwen7b(d12)_fold12.parquet"
+    rotulo: "Qwen7B(d12)"
+    alias: "D12"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d12)"
+  # --- D13: CL por etapas, FF-only 16b ---
+  - arquivo: "saida12/saida_qwen7b(d13)_fold12.parquet"
+    rotulo: "Qwen7B(d13)"
+    alias: "D13"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d13)"
+  # --- D14: PT LoRA completo + CL por etapas FF-only ---
+  - arquivo: "saida12/saida_qwen7b(d14)_fold12.parquet"
+    rotulo: "Qwen7B(d14)"
+    alias: "D14"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d14)"
+  # --- D15: PT LoRA + estabilização FF (LR 1e-6) + CL FF-only ---
+  - arquivo: "saida12/saida_qwen7b(d15)_fold12.parquet"
+    rotulo: "Qwen7B(d15)"
+    alias: "D15"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d15)"
+  # --- D16: Sem CL, 4 execuções com dados completos, LoRA 16b (fronteira pura) ---
+  - arquivo: "saida12/saida_qwen7b(d16)_fold12.parquet"
+    rotulo: "Qwen7B(d16)"
+    alias: "D16"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d16)"
+  # --- D17: CL por etapas, LoRA 16b (D7 sem quantização) ---
+  - arquivo: "saida12/saida_qwen7b(d17)_fold12.parquet"
+    rotulo: "Qwen7B(d17)"
+    alias: "D17"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d17)"
+  # --- D18: Blocos aleatórios (terços), LoRA 16b (controle de efeito de bloco) ---
+  - arquivo: "saida12/saida_qwen7b(d18)_fold12.parquet"
+    rotulo: "Qwen7B(d18)"
+    alias: "D18"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d18)"
+  # --- D19: CL por etapas + unfreeze progressivo, FF 16b ---
+  - arquivo: "saida12/saida_qwen7b(d19)_fold12.parquet"
+    rotulo: "Qwen7B(d19)"
+    alias: "D19"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d19)"
+  # --- D20: Sem CL + unfreeze progressivo, FF 16b (dados completos) ---
+  - arquivo: "saida12/saida_qwen7b(d20)_fold12.parquet"
+    rotulo: "Qwen7B(d20)"
+    alias: "D20"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d20)"
+  # --- D21: FUSÃO: CL por etapas, LoRA 16b, fronteiras virtuais (espelho do D17) ---
+  - arquivo: "saida12/saida_qwen7b(d21)_fold12.parquet"
+    rotulo: "Qwen7B(d21)"
+    alias: "D21"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d21)"
+  # --- D22: FUSÃO: CL por etapas + gating de LR por camada, LoRA 16b ---
+  - arquivo: "saida12/saida_qwen7b(d22)_fold12.parquet"
+    rotulo: "Qwen7B(d22)"
+    alias: "D22"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d22)"
+  # --- D23: FUSÃO: gating de LR sem CL (dados completos), LoRA 16b ---
+  - arquivo: "saida12/saida_qwen7b(d23)_fold12.parquet"
+    rotulo: "Qwen7B(d23)"
+    alias: "D23"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d23)"
+  # --- D24: FUSÃO: CL granular (10 spans) + gating 10%, LoRA 4b (espelho do D12) ---
+  - arquivo: "saida12/saida_qwen7b(d24)_fold12.parquet"
+    rotulo: "Qwen7B(d24)"
+    alias: "D24"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d24)"
+  # --- D25: FUSÃO: CL granular (10 spans) + gating 10%, Full FT 16b ---
+  - arquivo: "saida12/saida_qwen7b(d25)_fold12.parquet"
+    rotulo: "Qwen7B(d25)"
+    alias: "D25"
+    familia: "Qwen-7B"
+    pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d25)"
+
+# Configuração das Métricas e Campos
+configuracao_comparacao:
+  padronizar_simbolos: true
+  rouge_stemmer: true
+
+  filtro:
+    arquivo: "dados/filtro_documentos_experimento_summa_fold12.csv"
+    campo_id: "seq_documento_acordao"
+
+  nome_campo_id: "id"
+  rotulo_campo_id: "ID"
+
+  campos_parquet:
+    id: "chave"
+    resposta: "resposta"
+    resumo_tokens: "resumo"
+    avaliacao: ""
+    erro: "erro"
+
+  modelos:
+    sbert:
+      medio: "stjiris/bert-large-portuguese-cased-legal-mlm-mkd-nli-sts-v1"
+    bertscore: "stjiris/bert-large-portuguese-cased-legal-mlm-mkd-nli-sts-v1"
+    bertscore_batch_size: 1024
+    sbert_batch_size: 1024
+
+  mascaras:
+    extracao: "^(.+)\\.json$"
+    tokens: ".tokens.json"
+    avaliacao: ".avaliacao.json"
+    observabilidade: ".obs.json"
+
+  # Sem este bloco o padrao seria apenas "(global)"; os agregados Likert e
+  # MetaDados sao os alvos de interesse para as comparacoes pareadas.
+
+  campos:
+    bertscore:
+      - "(global)"
+      - "Materia"
+      - "Dispositivo"
+      - "Temas"
+      - "Temas.Ponto"
+      - "Temas.Argumentos"
+      - "Temas.Doutrina"
+      - "Temas.Conceitos"
+      - "Temas.Explicacao"
+      - "Resumo"
+      - "Likert"
+      - "MetaDados"
+
+    rouge_1:
+
+    rouge_2:
+      - "Partes"
+      - "Partes.Tipo"
+      - "Partes.Nome"
+
+    rouge_l:
+      - "Materia"
+      - "Dispositivo"
+      - "Temas.Ponto"
+      - "Temas.Argumentos"
+      - "Temas.Doutrina"
+      - "Temas.Conceitos"
+      - "Temas.Explicacao"
+      - "Resumo"
+      - "Likert"
+      - "MetaDados"
+
+    levenshtein:
+      - "Tipo"
+      - "DataJulgamento"
+
+    sbert_medio:
+      - "(global)"
+      - "Materia"
+      - "Dispositivo"
+      - "Temas"
+      - "Temas.Ponto"
+      - "Temas.Argumentos"
+      - "Temas.Doutrina"
+      - "Temas.Conceitos"
+      - "Temas.Explicacao"
+      - "Resumo"
+      - "Likert"
+      - "MetaDados"
+
+    sbert_grande:
+      - "(global)"
+      - "Materia"
+      - "Dispositivo"
+      - "Temas"
+      - "Temas.Ponto"
+      - "Temas.Argumentos"
+      - "Temas.Doutrina"
+      - "Temas.Conceitos"
+      - "Temas.Explicacao"
+      - "Resumo"
+      - "Likert"
+      - "MetaDados"
+
+campos_virtuais:
+  Likert:
+    - Materia
+    - Temas.Ponto
+    - Temas.Argumentos
+    - Temas.Doutrina
+    - Temas.Conceitos
+    - Resumo
+  MetaDados:
+    - Partes.Tipo
+    - Partes.Nome
+    - Temas.Normas
+    - Temas.Jurisprudencia
+
+
+# ==========================================================================
+# Estatística — camada frequentista + camada bayesiana
+# ==========================================================================
+# Frequentista (Friedman → Wilcoxon com Holm → Nemenyi/CD): diz SE existe
+#   diferença entre os protocolos.
+# Bayesiana (baycomp.CorrelatedTTest — analítico, sem amostragem nem semente):
+#   diz O QUANTO acreditar — P(A > B) e P(equivalência prática dentro da ROPE).
+#   Aqui "equivalente" é um achado, e "inconclusivo" é um desfecho legítimo.
+# As duas camadas usam os mesmos recortes de `protocolos`.
+# Saída: compara12/analises_comparacao_summa_fold12/estatisticas/ e .../bayesiana/
+# Reexecutar só esta etapa (não refaz a comparação pesada):
+#   lbds-comparar --config 09_compara_fold12.yaml --estatisticas
+# ==========================================================================
+
+estatistica:
+  frequentista: true     # Friedman, Wilcoxon (Holm), Nemenyi e CD diagram
+  bayesiana: true        # heatmaps de P(A > B) e P(equivalência), relatório bayesiano
+  limiar: 0.95           # probabilidade mínima para decidir um par;
+                         #   abaixo disso o par sai como "inconclusivo"
+  incluir_base: false    # ignorado quando `protocolos` é um dicionário
+  rope_likert: 0.01      # margem sobre as NOTAS do juiz LLM (obrigatória > 0).
+                         #   Só tem efeito quando campos_parquet.avaliacao aponta
+                         #   para as avaliações — hoje vazio, então a seção Likert
+                         #   é omitida e só as métricas automáticas rodam.
+
+  # --- Recortes pré-especificados (não acrescentar depois de ver os resultados) ---
+  # O nome do recorte vira prefixo dos arquivos e seção do relatório; a ordem
+  # declarada é a ordem das linhas/colunas dos heatmaps.
+  protocolos:
+    # Q2a — CL controlado: D17xD18 = ordenar por dificuldade vs blocos
+    #   aleatórios; D17xD16 = CL vs sem estrutura; D16xB16 = custo puro
+    #   de fronteira (6 contrastes)
+    Q2a_cl_controlado: ["B16", "D16", "D18", "D17"]
+    # Q4b — unfreeze progressivo: D19 > D20 > C => sinergia CL+PT (6 contrastes)
+    Q4b_unfreeze: ["B", "C", "D20", "D19"]
+    # Controle negativo: réplicas do mesmo protocolo. Nenhum par deve sair como
+    #   diferente; `inconclusivo` é esperado com 471 documentos (3 contrastes)
+    Controle_replicas: ["D1", "D1a", "D1b"]
+
+  # --- Métricas automáticas (camada COMPLEMENTAR) ---
+  # Medem similaridade com o modelo base = FIDELIDADE DE DESTILAÇÃO, não
+  # qualidade: quem copia fielmente um erro do professor é premiado por elas.
+  # Servem para triangular, nunca como veredito.
+  metricas_automaticas:
+    # ROPE = margem de empate sobre os ESCORES BRUTOS: |x - y| <= rope é empate.
+    # Obrigatória (> 0) e decisiva — pequena demais pinta o heatmap de
+    # vencedores/perdedores, grande demais deixa tudo empatado. A varredura de
+    # sensibilidade (rope/2, rope, 2·rope) é calculada automaticamente por campo.
+    # Valores do teste principal (06_compara_todos.yaml). Não recalibrar nos 471:
+    # a margem ficaria mais larga só por haver menos documentos.
+    # `rope` é o fallback dos campos não listados em `rope_por_campo`.
+    rope: 0.0179
+    rope_por_campo:
+      Likert: 0.0153
+      MetaDados: 0.0179
+
+    # Likert e MetaDados são os alvos de interesse das comparações pareadas.
+    campos:
+      - "Likert"
+      - "MetaDados"
+    metricas:
+      - bertscore
+      - sbert_medio
+      - rouge_l

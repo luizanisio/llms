@@ -11,12 +11,15 @@ grava nos parquets de `saida/`. O perfil `sabia4` é isolado: grava cópias dess
 Extrações inválidas (erro na extração, JSON inválido, sem temas ou sem íntegra) não vão ao juiz:
 recebem nota 1 direta (`{"nota": 1, "problemas": ["json_invalido"]}`).
 
+Com `--fold12`, avalia o teste final em vez do teste principal (ver [Fold 12](#fold-12---fold12)).
+
 ## Parâmetros
 
 | Parâmetro | O que faz | Chama a API? |
 |---|---|:---:|
 | *(nenhum)* | Avalia só as instâncias com a coluna `avaliacao` vazia. Retoma de onde parou. | sim |
 | `--juiz sabia4` | Escolhe o perfil do juiz (`JUIZES` no script): modelo, pasta e parâmetros. Sem ele, usa `gpt5`. Vale para todos os modos abaixo. | — |
+| `--fold12` | Avalia o fold 12 (teste final): lê `saida12/`, grava em `avaliacao_llm_fold12/<juiz>/` e usa a ROPE do teste principal. Vale para todos os modos e juízes. | — |
 | `--protocolos d1 d7 ...` | Escolhe os protocolos. Sem ele, usa a lista `protocolos` do perfil ou, se vazia, `PROTOCOLOS` do script. Aceita os especiais `a` (zero-shot), `prof` (professor) e `base` (GPT5). | — |
 | `--refazer` | Descarta as avaliações existentes e reenvia **tudo** ao juiz. | sim |
 | `--continuar` | Retoma uma execução do juiz que foi interrompida, usando a entrada que ela já tinha gerado. | sim |
@@ -63,8 +66,34 @@ Para o resumo bayesiano do sabia4, avalie também as réplicas com ele
 O sufixo `:flex` (`mt:sabia-4:flex`) muda só o service tier (mais barato e mais lento), não o modelo.
 
 **Incluir outro juiz:** acrescente um perfil em `JUIZES` com `modelo`, `pasta` (própria, ex.: `./avaliacao_llm/<nome>`),
-`isolado: True`, `workers`, `tentativas`, `tokens_saida_estimado` (só para o `--tokens`) e `protocolos` (`None` = `PROTOCOLOS`).
+`isolado: True`, `workers`, `tentativas`, `tokens_saida_estimado` (só para o `--tokens`), `protocolos` (`None` = `PROTOCOLOS`) e
+`rope_fold12` (ROPE do teste principal, para o `--fold12`; `None` se ainda não calibrada).
 Mais nada no script precisa mudar: as funções leem as variáveis do juiz ativo definidas por `aplicar_juiz()`.
+
+## Fold 12 (`--fold12`)
+
+O fold 12 é o teste final: 471 acórdãos publicados em 25/05/2026, posteriores ao cutoff de todos os
+modelos. O fold inteiro é teste. Desenho da análise: `README_SUMMA_EXPERIMENTO.md`, seção 7.
+
+```bash
+python 08_avalia_fold12.py                                            # antes: gera saida12/
+python 07_avaliacao_llm.py --fold12 --tokens --protocolos d1 d19      # estima os tokens
+python 07_avaliacao_llm.py --fold12 --juiz sabia5 --protocolos d1 d19 # avalia sob demanda
+python 07_avaliacao_llm.py --fold12 --resumo --recorte Q4b_unfreeze --protocolos b c d20 d19
+```
+
+O que muda em relação ao teste principal:
+
+- **Entrada:** `saida12/saida_*_fold12.parquet`. Se o parquet não tiver exatamente os 471 documentos,
+  o protocolo é recusado, com o comando para concluir a extração.
+- **Notas e artefatos:** `avaliacao_llm_fold12/<juiz>/`. Todos os juízes são isolados, inclusive o `gpt5`:
+  `saida/`, `saida12/` e `avaliacao_llm/` não são alteradas.
+- **ROPE:** a do teste principal para o mesmo juiz (`rope_fold12` em `JUIZES`: gpt5 0,0307, sabia5 0,0492,
+  glm52 0,0398). Não há calibração, e `--rope-protocolos` é recusado. O `sabia4` não tem ROPE do teste
+  principal: o resumo dele sai sem análise bayesiana.
+- **Lista padrão:** a de `PROTOCOLOS` mais `b16`, `d1a` e `d1b`.
+- **Leitura:** com 471 documentos não há poder para declarar equivalência nas notas. `incerto` não é
+  falha de replicação.
 
 ## O que usar em cada situação
 

@@ -9,6 +9,10 @@ O juiz é escolhido por perfil (--juiz, ver JUIZES). O perfil padrão (gpt5) gra
 parquets de ./saida; perfis isolados (sabia4) gravam em cópias na própria pasta e
 nunca escrevem em ./saida nem nos artefatos de outro juiz.
 
+Com --fold12, avalia o fold 12 (teste final): 471 acórdãos de 25/05/2026, posteriores ao cutoff
+dos modelos, todos de teste. Lê as extrações de ./saida12 (geradas por 08_avalia_fold12.py) e grava
+só em ./avaliacao_llm_fold12/<juiz>/, com qualquer juiz. A ROPE é a do teste principal, sem recalibrar.
+
 Documentação (parâmetros, juízes, o que usar em cada situação, arquivos e cuidados): 07_avaliacao_llm.md
 
 Exemplos:
@@ -24,6 +28,14 @@ Exemplos:
   python 07_avaliacao_llm.py --juiz sabia5 --protocolos base prof d1 d1a d1b d9 d22 a   # mesmo fluxo com o juiz sabia4 (isolado)
   python 07_avaliacao_llm.py --juiz glm52 --protocolos base prof d1 d1a d1b d9 d22 a   # mesmo fluxo com o juiz sabia4 (isolado)
   python 07_avaliacao_llm.py --juiz sabia4 --resumo          # resumo das notas do sabia4
+
+Exemplos do fold 12 (os mesmos parâmetros, com --fold12):
+  python 07_avaliacao_llm.py --fold12 --tokens                          # estima os tokens antes de decidir
+  python 07_avaliacao_llm.py --fold12 --protocolos b b16 c d16 d17 d18 d19 d20 d1 d1a d1b a prof base
+  python 07_avaliacao_llm.py --fold12 --juiz sabia5 --protocolos b b16 c d16 d17 d18 d19 d20
+  python 07_avaliacao_llm.py --fold12 --resumo --recorte Q2a_cl_controlado --protocolos b16 d16 d18 d17
+  python 07_avaliacao_llm.py --fold12 --resumo --recorte Q4b_unfreeze      --protocolos b c d20 d19
+  python 07_avaliacao_llm.py --fold12 --resumo --recorte Controle_replicas --protocolos d1 d1a d1b
 
 Exemplos por questão de pesquisa (--recorte):
   Mesmos recortes de estatistica.protocolos do 06_compara_todos.yaml, na mesma ordem
@@ -72,6 +84,12 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PASTA_SAIDA_EXTRACAO = './saida'
 PROTOCOLOS = ['base', 'prof', 'a','b', 'c', 'd1', 'd2','d3','d4','d5','d6','d7', 'd8', 'd9', 'd10','d11','d12','d13','d14','d15','d16','d17','d18','d19','d20', 'd21','d22', 'd23','d24','d25']
 
+# Fold 12 (--fold12): extrações, notas e lista padrão de protocolos próprias, para que
+# nada do teste principal seja lido por engano nem alterado.
+PASTA_EXTRACAO_FOLD12 = './saida12'
+PASTA_AVALIACAO_FOLD12 = './avaliacao_llm_fold12'
+PROTOCOLOS_FOLD12 = PROTOCOLOS + ['b16', 'd1a', 'd1b']
+
 # ---------------------------------------------------------------------------
 # Perfis de juiz (--juiz)
 # ---------------------------------------------------------------------------
@@ -90,6 +108,10 @@ PROTOCOLOS = ['base', 'prof', 'a','b', 'c', 'd1', 'd2','d3','d4','d5','d6','d7',
 #   tentativas             tentativas por instância no lbds-extrair
 #   tokens_saida_estimado  tokens de saída por instância; usado só pelo --tokens
 #   protocolos             lista usada sem --protocolos (None → PROTOCOLOS)
+#   rope_fold12            ROPE Likert do teste principal para este juiz (calibrada em D1/D1a/D1b),
+#                          usada só com --fold12; None → resumo sem análise bayesiana
+#
+# Com --fold12 todo perfil é isolado e a pasta passa a ser PASTA_AVALIACAO_FOLD12/<juiz>.
 #
 # A coluna se chama 'avaliacao' em todos os perfis: o juiz é identificado pela pasta,
 # não pelo nome da coluna. Assim lbds-comparar e lbds-avaliar leem
@@ -105,6 +127,7 @@ JUIZES = {
         'tentativas': 20,
         'tokens_saida_estimado': 800,   # reasoning: high ~2000 | medium ~800 | low ~400
         'protocolos': None,
+        'rope_fold12': 0.0307,
     },
     # Segundo juiz, já comparado aos avaliadores humanos em avaliacao_llm_humana/saida_sabia_0*
     # com 'mt:sabia-4'. O sufixo ':flex' ('mt:sabia-4:flex') muda só o service tier
@@ -117,6 +140,7 @@ JUIZES = {
         'tentativas': 20,
         'tokens_saida_estimado': 20,    # sem reasoning: ~18 tokens/instância na avaliação humana
         'protocolos': None,
+        'rope_fold12': None,
     },
     # Terceiro juiz, já comparado aos avaliadores humanos em avaliacao_llm_humana/saida_sabia5_0*
     # com 'mt:sabia-5'.
@@ -128,6 +152,7 @@ JUIZES = {
         'tentativas': 20,
         'tokens_saida_estimado': 20,    # sem reasoning: ~18 tokens/instância na avaliação humana
         'protocolos': None,
+        'rope_fold12': 0.0492,
     },
     'sabia5p': {
         'modelo': 'mt:S5:m:l',
@@ -137,6 +162,7 @@ JUIZES = {
         'tentativas': 20,
         'tokens_saida_estimado': 20,    # sem reasoning: ~18 tokens/instância na avaliação humana
         'protocolos': None,
+        'rope_fold12': 0.0492,
     },
     # Reasoning explícito (':m:l' → effort medium): sem ele vale o padrão do provedor, e o
     # ':floor' (provedor mais barato) trocou no meio do protocolo 'a' (12/11/2026) para um
@@ -149,6 +175,7 @@ JUIZES = {
         'tentativas': 20,
         'tokens_saida_estimado': 1800,  # com reasoning: mediana ~1300-2000 nos protocolos já avaliados
         'protocolos': None,
+        'rope_fold12': 0.0398,
     },
 }
 JUIZ_PADRAO = 'gpt5'
@@ -162,10 +189,15 @@ PASTA_DESTINO_AVALIACAO = None              # juiz isolado: <pasta>/saida; None 
 WORKERS_YAML = None
 QTD_TENTATIVAS = None
 TOKENS_SAIDA_ESTIMADO_POR_INSTANCIA = None
+FOLD12 = False                              # True com --fold12 (definido por aplicar_juiz)
 
 
-def aplicar_juiz(nome):
-    """Ativa o perfil de juiz `nome` de JUIZES, redefinindo as variáveis do juiz ativo."""
+def aplicar_juiz(nome, fold12=False):
+    """Ativa o perfil de juiz `nome` de JUIZES, redefinindo as variáveis do juiz ativo.
+
+    fold12: lê as extrações de PASTA_EXTRACAO_FOLD12 e isola o juiz em PASTA_AVALIACAO_FOLD12.
+    """
+    global FOLD12, PASTA_SAIDA_EXTRACAO
     global JUIZ, MODELO_JUIZ, PASTA_SAIDA_AVALIACAO, PASTA_DESTINO_AVALIACAO
     global WORKERS_YAML, QTD_TENTATIVAS, TOKENS_SAIDA_ESTIMADO_POR_INSTANCIA
     perfil = JUIZES[nome]
@@ -176,17 +208,25 @@ def aplicar_juiz(nome):
     WORKERS_YAML = perfil['workers']
     QTD_TENTATIVAS = perfil['tentativas']
     TOKENS_SAIDA_ESTIMADO_POR_INSTANCIA = perfil['tokens_saida_estimado']
+    FOLD12 = fold12
+    if fold12:
+        PASTA_SAIDA_EXTRACAO = PASTA_EXTRACAO_FOLD12
+        # Mantém juntos os perfis que já dividem a pasta (sabia5 e sabia5p)
+        subpasta = os.path.basename(perfil['pasta']) if perfil['isolado'] else nome
+        PASTA_SAIDA_AVALIACAO = f'{PASTA_AVALIACAO_FOLD12}/{subpasta}'
+        PASTA_DESTINO_AVALIACAO = os.path.join(PASTA_SAIDA_AVALIACAO, 'saida')
 
 
 def _cli_juiz():
-    """Trecho ' --juiz <nome>' para os comandos sugeridos nas mensagens ('' no juiz padrão)."""
-    return '' if JUIZ == JUIZ_PADRAO else f' --juiz {JUIZ}'
+    """Trecho ' --juiz <nome>' e ' --fold12' para os comandos sugeridos nas mensagens ('' no padrão)."""
+    return ('' if JUIZ == JUIZ_PADRAO else f' --juiz {JUIZ}') + (' --fold12' if FOLD12 else '')
 
 
 def _imprimir_juiz():
     """Linhas do cabeçalho dos modos interativos: perfil, modelo e onde as notas são gravadas."""
     destino = PASTA_DESTINO_AVALIACAO or PASTA_SAIDA_EXTRACAO
     print(f"  Juiz:           {JUIZ} ({MODELO_JUIZ})")
+    print(f"  Conjunto:       {'fold 12 (teste final)' if FOLD12 else 'teste principal'}")
     print(f"  Artefatos:      {PASTA_SAIDA_AVALIACAO}  |  notas gravadas em {destino}")
 
 
@@ -194,6 +234,7 @@ aplicar_juiz(JUIZ_PADRAO)
 
 # Caminhos derivados
 ARQUIVO_INTEGRAS = os.path.join(SCRIPT_DIR, 'dados', 'integras_experimento_summa_novos.parquet')
+ARQUIVO_IDS_FOLD12 = os.path.join(SCRIPT_DIR, 'dados', 'filtro_documentos_experimento_summa_fold12.csv')
 ARQUIVO_DIVISAO = os.path.join(SCRIPT_DIR, 'dados', 'divisao_Qwen235b_Qwen7b.csv')
 PROMPT_TEMPLATE_PATH = os.path.join(SCRIPT_DIR, 'avaliacao_llm_humana', 'prompt_juiz_llm.txt')
 # Extração em lote do pacote lb-ds (mesmo interpretador deste script)
@@ -346,9 +387,10 @@ def _caminho_extracao(nome_arquivo):
 
 
 def _nome_parquet_teste(protocolo):
-    """Nome do parquet de teste do protocolo (o mesmo em ./saida e na cópia do juiz isolado)."""
+    """Nome do parquet de teste do protocolo (o mesmo na extração e na cópia do juiz isolado)."""
     cfg = eh_protocolo_especial(protocolo)
-    return cfg['arquivo_teste'] if cfg else PADRAO_PARQUET.format(protocolo=protocolo)
+    nome = cfg['arquivo_teste'] if cfg else PADRAO_PARQUET.format(protocolo=protocolo)
+    return nome.replace('_teste.parquet', '_fold12.parquet') if FOLD12 else nome
 
 
 def caminho_parquet_leitura(protocolo):
@@ -360,6 +402,7 @@ def caminho_parquet_leitura(protocolo):
     2. Senão, lê de PASTA_SAIDA_EXTRACAO:
        - protocolos especiais: o _teste, se existir; senão o completo de origem (para filtrar);
        - protocolos normais: saida_qwen7b({protocolo})_teste.parquet.
+       Com --fold12, todos vêm de saida12/ com o sufixo _fold12, já só com o fold 12.
     Quando a leitura não é o destino de um juiz isolado, carregar_dataframe_protocolo()
     descarta a coluna 'avaliacao' herdada (pertence a outro juiz).
     """
@@ -368,7 +411,7 @@ def caminho_parquet_leitura(protocolo):
     if os.path.isfile(destino):
         return destino
     cfg = eh_protocolo_especial(p)
-    if cfg:
+    if cfg and not FOLD12:
         caminho_teste = _caminho_extracao(cfg['arquivo_teste'])
         if os.path.isfile(caminho_teste):
             return caminho_teste
@@ -456,6 +499,22 @@ def obter_chaves_teste():
     raise RuntimeError("Não foi possível determinar as chaves de teste para filtrar o protocolo.")
 
 
+def _conferir_fold12(protocolo, df):
+    """True se o parquet tem exatamente os 471 documentos do fold 12.
+
+    Uma extração parcial não pode ser avaliada: a cópia do juiz passaria a ser lida no lugar
+    dela e os documentos extraídos depois ficariam de fora.
+    """
+    ids = set(pd.read_csv(ARQUIVO_IDS_FOLD12)['seq_documento_acordao'].astype(str).str.strip())
+    chaves = df['chave'].astype(str).str.strip()
+    if set(chaves) == ids and not chaves.duplicated().any():
+        return True
+    logging.error(f"[{protocolo}] a extração não corresponde ao fold 12: {len(df)} linhas, "
+                  f"{len(ids - set(chaves))} documentos faltam e {len(set(chaves) - ids)} são de fora. "
+                  f"Conclua com: python 08_avalia_fold12.py --protocolos {protocolo}")
+    return False
+
+
 def carregar_dataframe_protocolo(protocolo):
     """Carrega o DataFrame do protocolo, aplicando o filtro de teste se necessário.
 
@@ -474,6 +533,8 @@ def carregar_dataframe_protocolo(protocolo):
 
     df = pd.read_parquet(caminho_leitura)
     foi_filtrado = False
+    if FOLD12 and not _conferir_fold12(p, df):
+        return None, caminho_leitura, caminho_destino, False
 
     # Juiz isolado ainda sem cópia própria: a leitura veio de PASTA_SAIDA_EXTRACAO e a
     # coluna 'avaliacao' herdada é de outro juiz. Sem descartá-la, essas notas contariam
@@ -706,7 +767,7 @@ def gerar_yaml(protocolo, arquivo_entrada, arquivo_saida):
     """Gera o conteúdo YAML para chamar o lbds-extrair como juiz."""
     pasta_base = os.path.abspath(os.path.join(SCRIPT_DIR, PASTA_SAIDA_AVALIACAO))
     return f"""\
-# Gerado automaticamente por 07_avaliacao_llm.py — juiz {JUIZ}, protocolo {protocolo}
+# Gerado automaticamente por 07_avaliacao_llm.py — juiz {JUIZ}, protocolo {protocolo}{', fold 12' if FOLD12 else ''}
 
 misc:
   pastas_base:
@@ -1615,6 +1676,9 @@ def resolver_rope(rope_cli, replicas_cli):
     Se a validação das réplicas falhar, mostra os problemas e pergunta se continua
     com o fallback (ROPE_LIKERT ou resumo sem análise bayesiana).
 
+    No fold 12 não há calibração: vale a ROPE do teste principal (rope_fold12 do perfil).
+    Recalibrar em 471 documentos alargaria a margem só pelo tamanho da amostra.
+
     Returns:
         dict {'rope', 'origem', 'calibracao', 'avisos'}, ou None se o usuário não continuar.
     """
@@ -1623,6 +1687,13 @@ def resolver_rope(rope_cli, replicas_cli):
 
     fallback = {'rope': ROPE_LIKERT,
                 'origem': 'ROPE_LIKERT do script' if ROPE_LIKERT is not None else None,
+                'calibracao': None, 'avisos': []}
+    if FOLD12:
+        rope = JUIZES[JUIZ]['rope_fold12']
+        if rope is None:
+            return {'rope': None, 'origem': None, 'calibracao': None,
+                    'avisos': [f'o juiz {JUIZ} não tem ROPE do teste principal (rope_fold12 em JUIZES)']}
+        return {'rope': rope, 'origem': f'do teste principal, juiz {JUIZ} (sem recalibrar no fold 12)',
                 'calibracao': None, 'avisos': []}
     replicas = replicas_cli if replicas_cli is not None else (ROPE_PROTOCOLOS or [])
     replicas = list(dict.fromkeys(normalizar_protocolo(p) for p in replicas))
@@ -1795,7 +1866,7 @@ def gerar_resumo_avaliacao(protocolos, rope_info, recorte=None):
     # 1. Tabela de avaliações (markdown + CSV)
     # =====================================================================
     md = []
-    md.append(f'# Avaliação LLM-as-a-Judge — Resumo{f" — {recorte}" if recorte else ""}\n')
+    md.append(f'# Avaliação LLM-as-a-Judge — Resumo{" — Fold 12" if FOLD12 else ""}{f" — {recorte}" if recorte else ""}\n')
     md.append(f'> Gerado em: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}  ')
     if recorte:
         md.append(f'> Recorte: {recorte} — protocolos {", ".join(protocolos)}  ')
@@ -2054,6 +2125,11 @@ def main():
              f'própria pasta (ex: sabia4 → {JUIZES["sabia4"]["pasta"]})'
     )
     parser.add_argument(
+        '--fold12', action='store_true',
+        help=f'Avalia o fold 12 (teste final): lê {PASTA_EXTRACAO_FOLD12}, grava em '
+             f'{PASTA_AVALIACAO_FOLD12}/<juiz> e usa a ROPE do teste principal'
+    )
+    parser.add_argument(
         '--protocolos', nargs='+', default=None,
         help=f'Protocolos a processar (padrão: "protocolos" do perfil do juiz ou PROTOCOLOS = {PROTOCOLOS})'
     )
@@ -2086,6 +2162,8 @@ def main():
     args = parser.parse_args()
     if args.rope is not None and args.rope <= 0:
         parser.error('--rope deve ser > 0')
+    if args.fold12 and args.rope_protocolos:
+        parser.error('--rope-protocolos não vale com --fold12: a ROPE é a do teste principal')
     if args.recorte is not None:
         if not (args.resumo or args.reconstruir):
             parser.error('--recorte só vale com --resumo ou --reconstruir')
@@ -2095,9 +2173,9 @@ def main():
             parser.error('--recorte exige --protocolos com os protocolos do recorte')
 
     # Ativa o perfil antes de qualquer leitura: caminhos, modelo e workers vêm dele
-    aplicar_juiz(args.juiz)
+    aplicar_juiz(args.juiz, fold12=args.fold12)
 
-    protocolos_raw = args.protocolos or JUIZES[JUIZ]['protocolos'] or PROTOCOLOS
+    protocolos_raw = args.protocolos or JUIZES[JUIZ]['protocolos'] or (PROTOCOLOS_FOLD12 if FOLD12 else PROTOCOLOS)
     protocolos = [normalizar_protocolo(p) for p in protocolos_raw]
     protocolos = list(dict.fromkeys(protocolos))
 
