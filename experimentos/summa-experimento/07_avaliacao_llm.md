@@ -73,7 +73,7 @@ Mais nada no script precisa mudar: as funções leem as variáveis do juiz ativo
 ## Fold 12 (`--fold12`)
 
 O fold 12 é o teste final: 471 acórdãos publicados em 25/05/2026, posteriores ao cutoff de todos os
-modelos. O fold inteiro é teste. Desenho da análise: `README_SUMMA_EXPERIMENTO.md`, seção 7.
+modelos. O fold inteiro é teste. Desenho da análise: `README_SUMMA_EXPERIMENTO.md`, Passo 08.
 
 ```bash
 python 08_avalia_fold12.py                                            # antes: gera saida12/

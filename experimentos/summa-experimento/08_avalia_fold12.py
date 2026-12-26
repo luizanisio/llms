@@ -6,7 +6,7 @@ Extração do fold 12 (teste final) para todos os protocolos.
 
 O fold 12 tem 471 acórdãos publicados em 25/05/2026, posteriores ao cutoff de todos os
 modelos. Nenhum deles entrou em treino, validação ou teste: o fold inteiro é teste, e a
-coluna 'alvo' da divisão não vale para ele. Desenho da análise: README_SUMMA_EXPERIMENTO.md, seção 7.
+coluna 'alvo' da divisão não vale para ele. Desenho da análise: README_SUMMA_EXPERIMENTO.md, Passo 08.
 
 O que o script faz:
   - Protocolos treinados: lê o 05_extracao_<p>_teste.yaml, troca só o filtro e a saída e roda

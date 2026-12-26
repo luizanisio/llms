@@ -288,7 +288,12 @@ experimentos/summa-experimento/avaliacao_llm_fold12/*
 experimentos/_notas_*.md
 
 # ATENÇÃO - SEMCLINBR dados não podem ser publicados
+# (exceção: os CSVs de divisão, que só têm IDs, dificuldade, alvo e métricas)
 experimentos/semclinbr-experimento/dados**
+!experimentos/semclinbr-experimento/dados/
+experimentos/semclinbr-experimento/dados/*
+!experimentos/semclinbr-experimento/dados/divisao_Gold_Qwen7B.csv
+!experimentos/semclinbr-experimento/dados/divisao_Gold_Qwen7B_blocos.csv
 experimentos/semclinbr-experimento/saidas**
 experimentos/semclinbr-experimento/compara**
 experimentos/_escrita**

@@ -18,27 +18,39 @@ A garantia de isolamento do conjunto de teste (*data leakage prevention*) é um 
 
 ## 🚀 Roteiro de Replicação (Passo a Passo)
 
-Para replicar o experimento (exemplo para o protocolo D1 / treinamento do modelo 1.5B), siga os seguintes passos:
+Para replicar o experimento (exemplo para o protocolo D1 / treinamento do modelo 1.5B), siga os seguintes passos. O número de cada passo é o prefixo dos arquivos dele (`02_*` a `06_*`), como no [passo a passo geral](../README_PASSO_A_PASSO.md); o passo 01 usa o `util_pubmed.py`, descrito em [01_extracao.md](01_extracao.md).
 
-### 1. Configuração do Ambiente
+### Pré-requisito: Configuração do Ambiente
 > ⚠️ **Antes de começar:** Certifique-se de que o ambiente Conda e as dependências (PyTorch, vLLM, Flash-Attention, Liger-Kernel) estão configurados corretamente.  
 👉 **Leia as instruções completas no arquivo central: [experimentos/README.md](../README.md)**
 
-### 2. Preparação do Dataset
+### Passo 01 - Preparação do Dataset
 Certifique-se de ter baixado o dataset `PubMed_20k_RCT` (ver seção "Fontes dos dados" mais abaixo). O script `util_pubmed.py` processa os originais, enriquece os metadados faltantes (buscando via API do NCBI) e gera os parquets consolidados para o treinamento.
 ```bash
 python util_pubmed.py
 ```
 Isso gerará os arquivos prontos na pasta `dados/` (ex: `pubmed-rct-20k.parquet`).
 
-### 3. Extração de Dados com Modelos Base (Baseline)
+### Passo 02 - Extração de Dados com Modelos Base (Baseline)
 Antes de treinar, extraímos os dados usando o modelo original (zero-shot, Protocolo A) para gerar o baseline de comparação. O script de job submete a inferência no HPC utilizando a configuração do arquivo YAML.
 ```bash
 lbds-extrair --config 02_pubmed_rct_1_5b.yaml
 ```
 Ajuste os caminhos no arquivo yaml se necessário.
 
-### 4. Treinamento
+### Passo 03 - Comparação Inicial: Divisão e Dificuldade
+Comparamos o modelo base com o gabarito para calcular a dificuldade de cada documento. As partições oficiais de treino, validação e teste são mantidas por meio do `arquivo_referencia` (`dados/divisao_pubmed.csv`).
+```bash
+lbds-comparar --config 03_compara_prof_full.yaml
+```
+O resultado é a divisão que os passos 04 a 06 leem em `dados/`. Copie-a para lá e gere a versão com os blocos aleatórios do D18:
+```bash
+cp "compara/analises_comparacao_pubmed (full)/divisoes/divisao_Professor_Qwen1_5B.csv" dados/
+python gerar_divisao_blocos_d18.py
+```
+> A divisão usada no experimento já está em `dados/`. Para repetir os treinos com ela, pule este passo: a cópia acima a substitui.
+
+### Passo 04 - Treinamento
 Os diferentes protocolos de treinamento (B, C, D1, D2, etc.) estão mapeados em arquivos YAML específicos. Submeta o job de treinamento desejado para o gerenciador Slurm.
 *Os scripts `job_treinar_*.sh` levam uma lista de YAMLs na variável `CONFIGS` (ex.: `job_treinar_bc.sh` para os baselines, `job_treinar_d0509.sh` para D5–D9, `job_treinar_d1ab.sh` para as réplicas):*
 ```bash
@@ -46,7 +58,7 @@ sbatch job_treinar_bc.sh
 ```
 *Dica: O script `job_treinar_*.sh` aloca a GPU e inicia o treino (`python -m lbds treinar`). Os logs podem ser acompanhados na pasta `saidas/`.*
 
-### 5. Extração de Dados com Modelos Treinados
+### Passo 05 - Extração de Dados com Modelos Treinados
 Após a conclusão do treinamento, os modelos ajustados (LoRA) estarão salvos em `treinos/`. Para extrair as informações do conjunto de teste com esses pesos treinados, usamos as configurações `05_extracao_*_teste.yaml`.
 ```bash
 # Para enviar a fila do cluster Slurm:
@@ -56,7 +68,7 @@ sbatch job_export_1_5b_testes.sh
 bash manual_export_1_5b_testes.sh
 ```
 
-### 6. Geração das Comparações dos Resultados
+### Passo 06 - Geração das Comparações dos Resultados
 Por fim, comparamos as extrações geradas contra o gabarito. O processo lê os arquivos parquet de saída, aplica as métricas automáticas (ROUGE-L principal; ROUGE-2 e Levenshtein complementares) e roda a análise bayesiana por recorte através do `06_compara_todos.yaml` (calibração da ROPE em `06_compara_d1ab.yaml`).
 ```bash
 sbatch job_compara_testes.sh

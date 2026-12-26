@@ -197,7 +197,7 @@ aos folds 11 (388 > piloto qualificação) e 12 (94 > inéditos):
 - **Fold 11:** holdout intermediário.
 - **Fold 12:** acórdãos publicados em 2026, posteriores ao cutoff de todos os modelos (469 na
   divisão, de 471 nas íntegras). Reservado para a validação out-of-time, ainda não executada
-  (`summa-experimento/README_SUMMA_EXPERIMENTO.md` §7). A coluna `alvo` não vale para ele: o
+  (`summa-experimento/README_SUMMA_EXPERIMENTO.md`, Passos 08 e 09). A coluna `alvo` não vale para ele: o
   filtro `fold <= 10` o removeu de treino, validação e teste em todos os protocolos.
 
 A coluna `fold` foi adicionada à divisão CSV via join com as íntegras (`seq_documento_acordao` →
@@ -346,5 +346,5 @@ As taxas de JSON inválido abaixo referem-se ao parquet de teste de cada protoco
 No SUMMA, as falhas de JSON concentram-se nos protocolos com etapa `full` segmentada; os full sem
 fronteira de regime (D19, D20, D25) ficam ≤ 0,51%.
 
-Os arquivos `06_compara_todos_parcial.yaml` (SUMMA) e `06_compara_todos(parcial).yaml`
-(SemClinBr) serviram aos relatórios incrementais durante o treinamento e não são mais necessários.
+O `06_compara_todos(parcial).yaml` (SemClinBr) serviu aos relatórios incrementais durante o
+treinamento e não é mais necessário.

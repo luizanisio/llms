@@ -12,6 +12,22 @@ Instanciação do framework CL+PT sobre o corpus **SemClinBr**
 Experimento **isolado**: avaliação própria, comparação interna entre protocolos e
 comparação externa contra os sistemas publicados sobre o mesmo corpus. 
 
+**Passos do experimento.** O número de cada passo é o prefixo dos arquivos dele. As seções deste
+README são temáticas e têm numeração própria: §6 não é o passo 06.
+
+| Passo | Arquivos | Onde está explicado |
+|---|---|---|
+| 01 Dados | `util_semclinbr.py` | §3, §2.1 e [01_extracao.md](01_extracao.md) |
+| 02 Modelo base | `02_semclinbr_7b.yaml` | §1 (prompt) |
+| 03 Divisão e dificuldade | `03_compara_gold_full.yaml` | §3, "Quem define treino / teste / validação" |
+| 04 Treino | `04_treinar_<p>.yaml` | §2.4 (warmup) e [README_protocolos.md](../README_protocolos.md) |
+| 05 Extração no teste | `05_extracao_<p>_teste.yaml` | [passo a passo geral](../README_PASSO_A_PASSO.md) |
+| 06 Comparação | `06_compara_d1ab.yaml`, `06_compara_todos.yaml` | §6, Trilha 1 |
+| 07 NER-F1 | `07_avaliar_ner.py`, `07_avaliar_ner.yaml` | §6, Trilha 2, §6.1 e §7 |
+| 08 Baseline externo | `08_baseline_clinicalnerpt.py`, `08_baseline_clinicalnerpt.yaml` | §2.2 e §5 |
+
+Os comandos de cada passo estão no [passo a passo geral](../README_PASSO_A_PASSO.md), que trata o 08 como parte da etapa 07.
+
 ---
 
 ## 1. Prompt

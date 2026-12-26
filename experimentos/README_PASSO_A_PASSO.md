@@ -1,7 +1,8 @@
 # Passo a passo para replicar um experimento
 
 Sequência de execução do pipeline, da preparação dos dados às figuras. **O número de cada etapa é o
-prefixo dos YAMLs dela** (`02_*`, `03_*`, … `07_*`), em todos os experimentos.
+prefixo dos arquivos dela** (`02_*`, `03_*`, … `09_*`), em todos os experimentos. As etapas 08 e 09
+são só do Summa; no SemClinBr, o `08_baseline_clinicalnerpt.py` faz parte da etapa 07.
 
 Os comandos rodam de dentro da pasta do experimento e usam o **Summa** como exemplo. Para PubMed e
 SemClinBr, os arquivos equivalentes estão na tabela abaixo; os detalhes de domínio (dataset, prompt,
@@ -24,7 +25,9 @@ gabarito) ficam no README de cada pasta.
 | 05 Teste | `05_extracao_<p>_teste.yaml` | `05_extracao_<p>_teste.yaml` | `05_extracao_<p>_teste.yaml` |
 | 06 Comparação | `06_compara_d1ab.yaml`, `06_compara_todos.yaml` | idem | idem |
 | 07 Avaliação específica | `07_avaliacao_llm.py` (juiz LLM) | — | `07_avaliar_ner.py`, `08_baseline_clinicalnerpt.py` |
-| Jobs Slurm | `job_treinar_*.sh`, `job_export_7b_testes.sh`, `job_compara_testes.sh` | `job_treinar_*.sh`, `job_export_1_5b_testes.sh`, `job_compara_testes.sh` | `job_treinar_*.sh`, `job_export_7b_testes.sh`, `job_compara_testes.sh` |
+| 08 Teste final: extração | `08_avalia_fold12.py` | — | — |
+| 09 Teste final: comparação | `09_compara_fold12.yaml` | — | — |
+| Jobs Slurm | `job_treinar_*.sh`, `job_export_7b_testes.sh`, `job_compara_testes.sh`, `job_fold12.sh` | `job_treinar_*.sh`, `job_export_1_5b_testes.sh`, `job_compara_testes.sh` | `job_treinar_*.sh`, `job_export_7b_testes.sh`, `job_compara_testes.sh` |
 
 `<p>` é o protocolo (`b`, `b16`, `b16r8`, `c`, `d1`–`d25`, `d1a`, `d1b`). Os YAMLs declaram em
 `misc.pastas_base` e `misc.pastas_modelos` os caminhos aceitos para o experimento e para os
@@ -257,7 +260,22 @@ python 08_baseline_clinicalnerpt.py --config 08_baseline_clinicalnerpt.yaml   # 
 
 ---
 
-## 08 — Validação do juiz e avaliação humana (Summa, opcional)
+## 08 e 09 — Teste final no fold 12 (Summa)
+
+O fold 12 reúne 471 acórdãos posteriores ao cutoff de todos os modelos e fica fora das etapas
+anteriores. O fold inteiro é teste, sem filtro por `alvo`, e a ROPE é a da etapa 06, sem recalibrar.
+Desenho e leitura: `summa-experimento/README_SUMMA_EXPERIMENTO.md`, Passos 08 e 09.
+
+```bash
+python 08_avalia_fold12.py --conferir           # confere modelos e IDs, sem gravar nada
+python 08_avalia_fold12.py                      # extrai todos os protocolos em saida12/ (retomável)
+lbds-comparar --config 09_compara_fold12.yaml   # compara12/analises_comparacao_summa_fold12/
+python 07_avaliacao_llm.py --fold12 --tokens    # juízes LLM, sob demanda: estima antes de avaliar
+```
+
+---
+
+## 10 — Validação do juiz e avaliação humana (Summa, opcional)
 
 Mede se o juiz LLM concorda com especialistas, em 70 documentos estratificados × 3 fontes (GPT-5,
 Qwen 235B, Qwen 7B). Fica em `summa-experimento/avaliacao_llm_humana/`. A coleta humana exige
@@ -287,7 +305,7 @@ configuração do Label Studio em `avaliacao_llm_humana/README_AVALIACAO.md`.
 
 ---
 
-## 09 — Consolidação e figuras
+## 11 — Consolidação e figuras
 
 ```bash
 # Na pasta experimentos/: confere os YAMLs e os treinos dos três experimentos
@@ -335,10 +353,13 @@ As figuras de comparação são geradas na etapa 06 (`compara/analises_comparaca
                                                        │
                        ┌───────────────────────────────┤
                        ▼                               ▼
-             07 Juiz LLM (Summa) /             08 Validação do juiz
+             07 Juiz LLM (Summa) /             10 Validação do juiz
                 NER-F1 (SemClinBr)                × humanos (Summa)
+                       │                               │
+             08–09 Teste final no                      │
+                   fold 12 (Summa)                     │
                        │                               │
                        └───────────────┬───────────────┘
                                        ▼
-                             09 Consolidação e figuras
+                             11 Consolidação e figuras
 ```

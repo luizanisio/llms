@@ -5,6 +5,9 @@
 > (IDP, 2018) e a tese de doutorado *Limites Constitucionais à Inteligência Artificial e Limites dos Limites*. Trabalhos do autor no
 > [perfil](https://www.escavador.com/sobre/277362353/amilar-domingos-moreira-martins).
 
+> **Numeração.** O número de cada passo é o prefixo dos arquivos dele (`01_*` a `09_*`), como no
+> [passo a passo geral](../README_PASSO_A_PASSO.md).
+
 # Passo 01 - Dataset
 
 O primeiro passo é extrair os textos dos acórdãos do portal de dados abertos do STJ. Utilizamos o CKAN para gerar um arquivo `.parquet` com os metadados e os textos selecionados.
@@ -25,7 +28,7 @@ Volume, comparação com o parquet usado no experimento e diferenças esperadas:
 [reconstruindo o dataset do summa-experimento](../../src/ckan_playground/README.md#8-reconstruindo-o-dataset-do-summa-experimento).
 
 **Composição dos dados:**
-- **Grupo 1:** Dados selecionados para o experimento com 22k documentos estratificados com distância do cosseno de no mínimo `0.15` usando o modelo Athos do STJ.
+- **Grupo 1:** Dados selecionados para o experimento com 22k documentos estratificados com distância do cosseno de no mínimo `0.15` usando o modelo Athos do STJ. Os 19.712 usados no experimento (folds 1–10) são de 2022–2024, mais 23 acórdãos de janeiro a março de 2025 (18 de treino, 5 de teste).
 - **Grupo 2:** Novos documentos posteriores ao treinamento de qualquer um dos modelos utilizados. Conjunto escolhido: acórdãos publicados em `25/05/2026`.
 
 > TODO: Implementar na extração a opção de considerar a distância do cosseno e qtd de itens para extrair, permitindo reprodutibilidade de diversidade diretamente no script de extração.
@@ -36,7 +39,7 @@ Volume, comparação com o parquet usado no experimento e diferenças esperadas:
 
 Nesta etapa, geramos os dados processados utilizando os diferentes modelos configurados.
 
-## 1. Professor: OpenRouter (Qwen3-235B)
+## 2.1 Professor: OpenRouter (Qwen3-235B)
 A extração de dados via API OpenRouter para a destilação de conhecimento do modelo Qwen3-235B assegura a propriedade intelectual ao pesquisador, permitindo o uso para treinamento de modelos, conforme os Termos de Serviço vigentes. Foram configuradas as diretrizes restritivas de privacidade, incluindo o opt-out de compartilhamento de dados e o uso de rotas de *Zero Data Retention*, para impedir o aprimoramento de modelos de terceiros.
 
 ### Configurações do modelo professor:
@@ -50,10 +53,10 @@ A extração de dados via API OpenRouter para a destilação de conhecimento do 
 
 **Comando:**
 ```bash
-lbds-extrair --config config_batch_235b.yaml
+lbds-extrair --config 02_summa_235b.yaml
 ```
 
-## 2. Aluno: Modelo local com vLLM (CISIA - PUCPR)
+## 2.2 Aluno: Modelo local com vLLM (CISIA - PUCPR)
 - **Versão do modelo:** `qwen/Qwen2.5-7B-Instruct`
 - **max_model_len:** 38912
 - **tensor_parallel_size:** 1
@@ -67,10 +70,10 @@ lbds-extrair --config config_batch_235b.yaml
 
 **Comando:**
 ```bash
-lbds-extrair --config arquivo_config_batch.yaml
+lbds-extrair --config 02_summa_7b_hpc.yaml
 ```
 
-## 3. Referência: GPT-5
+## 2.3 Referência: GPT-5
 - **API:** Azure
 - **Versão do modelo:** `gpt-5-2025-08-07`
 - **Configurações:** Reasoning=Médio / Verbose=Low (extração de referência); como **juiz LLM** usa Reasoning=Médio / Verbose=Low (ver `avaliacao_llm_humana/02_extracao_70.yaml`)
@@ -81,20 +84,44 @@ lbds-extrair --config arquivo_config_batch.yaml
 
 **Comando:**
 ```bash
-lbds-extrair --config config_batch_gpt5.yaml
+lbds-extrair --config 02_summa_gpt5.yaml
 ```
 
-## 4. Comparação Sabiá 4
+## 2.4 Comparação Sabiá 4
 - **API:** Maritaca
 - **Versão do modelo:** `sabiá-4`
 - **Treinamento:** até 08/2024
 - Janela 128k
 - Nome: sabia-4 ou sabia-4-2026-01-06
+- **Cobertura:** só o fold 12, com 468 dos 471 documentos
+
+**Comando:**
+```bash
+lbds-extrair --config 02_summa_sabia4.yaml
+```
+
+---
 
 # Passo 03 - Realizar comparação entre o professor (ou dados raw) e o modelo base sem treinamento
 A realização da comparação gera um arquivo de divisão de treino, teste e validação, que será utilizado nas próximas etapas. 
 Outro resultado da comparação é o nível de dificuldade de cada instância de acordo com a performance do modelo base e da quantidade de chaves do item.
 Esse arquivo pode ser usado diretamente para o arquivo yaml de treinamento para configuração dos níveis de dificuldade e alvo (treino, teste e avaliação)
+
+```bash
+lbds-comparar --config 03_compara_q235_full.yaml
+```
+
+**Falhas do zero-shot na divisão.** O YAML usa `ignorar_erro_extracao: true`. Das 143 extrações inválidas do Qwen 7B
+sem ajuste:
+- **114 ficaram fora da divisão:** 100 dos folds 1–10, 12 do fold 11 e 2 do fold 12;
+- **29 permaneceram, todas na faixa difícil:** 27 nos folds 1–10 (15 de treino, 2 de validação e 10 de teste) e 2 no
+  fold 11. O motivo de não terem sido excluídas não está registrado.
+
+Por isso, o teste principal subestima a taxa de falhas do `A`. As comparações dos passos 06 e 09 usam
+`ignorar_erro_extracao: false`: ali, toda saída inválida conta.
+
+> O [artigo do SAC 2027](https://doi.org/10.1145/3863959.3873286) diz que as falhas de formatação são mantidas como
+> instâncias difíceis. Isso vale para o PubMed e o SemClinBr; no Summa, vale só para as 27 acima.
 
 ---
 
@@ -165,15 +192,21 @@ As cinco camadas iniciais:
 | **Anti-CL etapas** | D9 | — | — |
 | **Anti-CL acumulado** | D10 | — | — |
 
-## Arquivos de comparação
+## Parâmetros que variam entre protocolos
 
-Os relatórios temáticos foram consolidados em um único arquivo com recortes internos (ver [README_protocolos.md §5](../README_protocolos.md)):
-
-| Arquivo | Modelos incluídos | Propósito |
+| Parâmetro | Valor | Protocolos |
 |---|---|---|
-| `06_compara_todos.yaml` | A, b, b16, b16r8, c, D1–D25 | Relatório completo: 12 recortes (Q1–Q6) + `Panorama_Geral` (descritivo) |
-| `06_compara_todos_parcial.yaml` | idem, com os protocolos ainda em treinamento comentados | Relatório incremental |
-| `06_compara_d1ab.yaml` | D1, D1a, D1b | Calibração da ROPE por campo (`00_rope_sugerido.md`) — transcrever para `rope_por_campo` |
+| `learning_rate`, etapas LoRA | `2e-5` | todos |
+| `learning_rate`, etapas Full | `5e-6` | todos, exceto a etapa de estabilização do `D15` (`1e-6`) e a última etapa de `D19` e `D20` (`3e-6`) |
+| `warmup_steps` | 5 | `b`, `b16`, `b16r8`, `c`, `D1`–`D15` |
+| `warmup_steps` | 100 | `D16`–`D25` |
+| `max_grad_norm` | 1,0 (padrão do lb-ds) | todos, exceto `D19`, `D20` e `D25` |
+| `max_grad_norm` | 0,3 | `D19`, `D20`, `D25` |
+
+O efeito dessas diferenças sobre os recortes está em [README_protocolos.md](../README_protocolos.md).
+
+> O artigo do SAC 2027 informa `3e-6` para o regime de unfreeze. Esse valor é só o da última etapa de `D19` e `D20`; as
+> três primeiras usam `5e-6`, nos três experimentos.
 
 ---
 
@@ -186,26 +219,61 @@ Após a conclusão do treinamento, os modelos ajustados estão salvos em `treino
 lbds-extrair --config 05_extracao_d1_teste.yaml
 ```
 
+Saídas com JSON inválido são refeitas em até 20 tentativas. As que ainda falham continuam no teste com a nota mínima:
+0 nas métricas automáticas e 1 no juiz.
+
 ---
 
 # Passo 06 - Comparação dos Resultados
 
-Comparamos as extrações geradas contra o gabarito do professor (Qwen3-235B-A22B-2507). O processo lê os parquets de saída, aplica métricas automáticas (BERTScore e SBERT com o encoder jurídico `stjiris/bert-large-portuguese-cased-legal-mlm-mkd-nli-sts-v1`, ROUGE-L/2, Levenshtein) sobre os campos e os agregados virtuais `Likert` (6 campos críticos) e `MetaDados` (4 campos literais), e roda a análise estatística por recorte: **bayesiana** (`baycomp.CorrelatedTTest`, ROPE calibrada por campo, limiar 0,95) como análise principal e frequentista (Friedman/Wilcoxon-Holm/Nemenyi) apenas exploratória. A avaliação de qualidade pelo juiz LLM (Likert 1–4, 3 rodadas) entra quando `campos_parquet.avaliacao` apontar para as avaliações (ver `avaliacao_llm_humana/`).
+Comparamos as extrações geradas contra o gabarito do professor (Qwen3-235B-A22B-2507). O processo lê os parquets de saída, aplica métricas automáticas (BERTScore e SBERT com o encoder jurídico `stjiris/bert-large-portuguese-cased-legal-mlm-mkd-nli-sts-v1`, ROUGE-L/2, Levenshtein) sobre os campos e os agregados virtuais `Likert` (6 campos críticos) e `MetaDados` (4 campos literais), e roda a análise estatística por recorte: **bayesiana** (`baycomp.CorrelatedTTest`, ROPE calibrada por campo, limiar 0,95) como análise principal e frequentista (Friedman/Wilcoxon-Holm/Nemenyi) apenas exploratória.
+
+| Arquivo | Modelos incluídos | Propósito |
+|---|---|---|
+| `06_compara_d1ab.yaml` | D1, D1a, D1b | Calibração da ROPE por campo (`00_rope_sugerido.md`) — transcrever para `rope_por_campo` |
+| `06_compara_todos.yaml` | A, b, b16, b16r8, c, D1–D25 | Relatório completo: 12 recortes (Q1–Q6) + `Panorama_Geral` (descritivo), ver [README_protocolos.md §5](../README_protocolos.md) |
 
 ```bash
-# Exemplo:
-lbds-comparar --config 06_compara_todos.yaml
+lbds-comparar --config 06_compara_d1ab.yaml    # calibra a ROPE
+lbds-comparar --config 06_compara_todos.yaml   # compara todos os protocolos
 ```
 
 ---
 
-# Passo 07 - Validação out-of-time (documentos de 2026)
+# Passo 07 - Juiz LLM
+
+O juiz dá uma nota Likert de 1 a 4 a cada extração do teste, comparada com a íntegra do acórdão e sem usar o professor
+como gabarito. As notas são geradas e analisadas pelo `07_avaliacao_llm.py`, fora do `lbds-comparar`.
+
+```bash
+python 07_avaliacao_llm.py --protocolos d1 --tokens   # estima os tokens antes
+python 07_avaliacao_llm.py --protocolos d1 d1a d1b    # avalia (retoma se interrompido)
+python 07_avaliacao_llm.py --resumo                   # resumo com a ROPE calibrada nas réplicas
+```
+
+- **Juiz principal:** GPT-5 (`gpt-5-2025-08-07`, reasoning médio), com ROPE de 0,0307. O `sabia5` e o `glm52` verificam
+  se as conclusões dependem do juiz, cada um com a própria ROPE.
+- **Passadas:** uma por protocolo. As 3 rodadas existem só em `avaliacao_llm_humana/`, na validação do juiz.
+- **ROPE no artigo:** o [artigo do SAC 2027](https://doi.org/10.1145/3863959.3873286) usa 0,0314, calculada antes de o
+  `D1b` ser reavaliado com a inferência posterior ao retreino. A troca para 0,0307 não muda nenhum veredito do artigo.
+
+Parâmetros, perfis de juiz e retomada: [07_avaliacao_llm.md](07_avaliacao_llm.md). Cobertura e resultados de cada juiz:
+[INFORMACOES_TREINAMENTO.md §5.2](../INFORMACOES_TREINAMENTO.md).
+
+---
+
+# Passo 08 - Teste final no fold 12: desenho e extração
 
 O SUMMA é o único dos experimentos com um conjunto posterior ao corte de
 treinamento dos modelos envolvidos: o **fold 12**, com acórdãos publicados em
-25/05/2026. Esta seção descreve como ele é usado.
+25/05/2026. Este passo traz o desenho do teste e a extração; a comparação e a leitura
+estão no [Passo 09](#passo-09---teste-final-no-fold-12-comparação-e-leitura).
 
-## 7.1 Por que ele existe e onde ele está hoje
+Os acórdãos do conjunto principal podem estar no pré-treino dos modelos. O artigo do
+SAC 2027 registra essa limitação e deixa para trabalhos futuros a avaliação em decisões
+posteriores ao corte. O fold 12 faz essa avaliação.
+
+## 8.1 Por que ele existe e onde ele está hoje
 
 Todos os 32 YAMLs de treino e os 31 de extração de teste declaram
 `dataset_filtro: {"fold": "<=10"}` no bloco `curriculum.entrada` / `entrada.filtro`.
@@ -229,20 +297,25 @@ entrou em treino, validação ou teste de nenhum protocolo.
 > `alvo: teste` aqui reduziria o conjunto a 94 documentos e jogaria fora 80% do
 > poder estatístico sem nenhum ganho.
 
-## 7.2 Desenho: duas análises independentes
+**Uso anterior.** 22 dos 471 documentos entraram na validação do juiz contra
+avaliadores humanos (`avaliacao_llm_humana/`), só com extrações do `A`, do professor
+e do GPT-5. Nenhuma saída dos protocolos treinados foi usada ali.
+
+## 8.2 Desenho: duas análises independentes
 
 O fold 12 **não é somado** ao conjunto de teste. Somar os 471 aos 3.948 estreitaria
 o posterior em apenas ~5% (√(3948/4419) = 0,945) e, em troca, eliminaria a
-possibilidade de qualquer afirmação out-of-time. São duas análises separadas, cada
-uma com sua própria ROPE:
+possibilidade de qualquer afirmação out-of-time. São duas análises separadas, sob a
+**mesma ROPE**:
 
 | | Análise principal | Confirmatória out-of-time |
 |---|---|---|
 | Documentos | 3.948 (fold ≤ 10, `alvo: teste`) | 471 (fold 12, **todos**) |
-| Período | 2022–2024 | 2026 (posterior ao cutoff) |
-| Recortes | os 12 — 104 contrastes | 2 pré-especificados — 12 contrastes |
-| Protocolos | todos | `B`, `B16`, `C`, `D16`, `D17`, `D18`, `D19`, `D20` |
-| ROPE | calibrada em D1/D1a/D1b sobre **esses 3.948** | recalibrada em D1/D1a/D1b sobre **esses 471** |
+| Período | 2022–2024, mais 5 acórdãos de 2025 | 2026 (posterior ao cutoff) |
+| Protocolos extraídos | todos | todos |
+| Recortes | os 12 — 104 contrastes | 2 pré-especificados — 12 contrastes, mais 3 de controle entre as réplicas; demais protocolos só em tabela descritiva |
+| ROPE | calibrada em D1/D1a/D1b sobre os 3.948 | **a mesma**, sem recalibração |
+| Papel de D1/D1a/D1b | calibração da ROPE | controle negativo: não devem sair como diferentes entre si |
 | Papel | os vereditos do trabalho | replicação sob documentos não memorizáveis |
 
 **Por que só dois recortes.** Rodar os 104 contrastes em 471 documentos gastaria o
@@ -254,47 +327,105 @@ trazem o próprio controle:
   ordenação replicar em 2026 e os blocos aleatórios não, a confirmação é forte.
 - **`Q4b_unfreeze`** (`B`, `C`, `D20`, `D19`) — sinergia CL+PT por descongelamento.
 
-**Por que recalibrar a ROPE.** O desvio-padrão posterior escala com 1/√n: de 3.948
-para 471 ele fica ~2,9× mais largo. Aplicar aos 471 a ROPE calibrada no conjunto
-grande faria quase todos os pares saírem `incerto` — o que **pareceria falha de
-replicação quando é só falta de poder**. A ROPE de 2026 será mais larga, e isso
-precisa ser declarado antes de rodar: a análise confirmatória detecta efeitos
-grandes e devolve `incerto` para os moderados.
+Os outros protocolos são extraídos para a tabela descritiva (média e intervalo por
+protocolo). Ela não sustenta veredito sobre pares fora dos dois recortes.
 
-## 7.3 Roteiro
+**ROPE fixa.** A ROPE diz qual diferença é irrelevante na prática, e isso não depende
+do número de documentos. Recalibrá-la nos 471 a alargaria só por falta de amostra e
+usaria o conjunto de teste final para definir o critério que o julga. Valores
+herdados da análise principal:
 
-1. **Criar os YAMLs de extração de 2026** para os 8 protocolos dos recortes
-   (`B`, `B16`, `C`, `D16`, `D17`, `D18`, `D19`, `D20`) e para as 3 réplicas da
-   calibração (`D1`, `D1a`, `D1b`) — 11 arquivos. Partir dos
-   `05_extracao_*_teste.yaml` e trocar **apenas** o bloco de filtro e a saída:
-   ```yaml
-   entrada:
-     filtro:
-       dataset_filtro: {"fold": 12}   # sem filtro_externo: a coluna alvo não vale aqui
-   saida:
-     arquivo: "saida/saida_qwen7b(d19)_2026.parquet"
-   ```
-2. **Rodar as 11 extrações** sobre os 471 documentos (`lbds-extrair`).
-   Nenhum retreino: os pesos são os mesmos da análise principal.
-3. **Calibrar a ROPE de 2026** com um `06_compara_d1ab_2026.yaml` — cópia do
-   `06_compara_d1ab.yaml` apontando para as saídas `*_2026.parquet`, com
-   `calibracao_rope: true` e o mesmo filtro `{"fold": 12}`. Transcrever
-   `00_rope_sugerido.md` → `rope_por_campo`.
-4. **Rodar a comparação** com um `06_compara_2026.yaml` contendo só os recortes
-   `Q2a_cl_controlado` e `Q4b_unfreeze` e a ROPE do passo 3.
-5. **Reportar os dois períodos lado a lado**, mesmos contrastes em duas colunas
-   (2022–2024 / 2026), marcando que a coluna de 2026 opera sob ROPE mais larga.
-   Distinguir no texto `incerto por poder` de `equivalente` — são leituras
-   diferentes.
+| Medida | ROPE |
+|---|---:|
+| Métricas automáticas (`rope` / `Likert` / `MetaDados`) | 0,0179 / 0,0153 / 0,0179 |
+| Juiz GPT-5 (notas 1–4) | 0,0307 |
+| Juiz sabia5 (notas 1–4) | 0,0492 |
 
-> O passo 4 é **de uso único**. O valor do fold 12 vem de ele nunca ter
-> participado de nenhuma decisão. Rodar, não gostar do resultado e reselecionar
-> protocolos ou recortes destrói o holdout.
+**O que esperar com 471 documentos.** O desvio-padrão posterior escala com 1/√n e
+fica ~2,9× mais largo que na análise principal. Em amostras de 471 documentos
+sorteadas do teste principal, com a ROPE fixa (104 contrastes):
 
-## 7.4 Leitura dos resultados
+| Medida | Diferenças confirmadas | Equivalências confirmadas |
+|---|---:|---:|
+| Juiz GPT-5 | 79% | 0% |
+| Juiz sabia5 | 95% | 0% |
+| BERTScore, `Likert` | 90% | 65% |
+| BERTScore, `MetaDados` | 84% | 76% |
+| ROUGE-L, `Likert` | 98% | 71% |
+
+Nas notas dos juízes, **não há poder para declarar equivalência**: esses pares sairão
+`incerto`, o que é falta de poder e não falha de replicação. As diferenças do
+teste principal viraram `equivalente` em 0,0% das amostras. A simulação supõe documentos
+parecidos com os do teste principal, e as métricas automáticas usam a comparação de
+14/10/2026: são valores indicativos.
+
+**Juízes LLM.** Previstos: GPT-5 e sabia5, sob demanda, conforme custo e tempo.
+A cobertura é decidida por esses critérios **antes** de olhar as notas do fold 12,
+nunca em função delas. Se não couber avaliar todos, a prioridade é: os 8 protocolos
+dos dois recortes; `D1`, `D1a` e `D1b` (controle negativo); `A`, professor e GPT-5
+(referências). Cada juiz usa um único modelo e configuração em todos os protocolos.
+
+## 8.3 Extração
+
+Situação: desenho e scripts prontos, execução pendente. No cluster, `job_fold12.sh` roda a
+extração e, se ela ficar completa, a comparação do Passo 09.
+
+```bash
+python 08_avalia_fold12.py --conferir                 # confere modelos e IDs, sem gravar nada
+python 08_avalia_fold12.py                            # extrai (ou retoma) todos os protocolos
+```
+
+São extraídos os 31 protocolos nos 471 documentos, com `08_avalia_fold12.py`. Os
+pesos são os mesmos da análise principal, sem retreino. A configuração de cada
+protocolo é derivada do `05_extracao_<p>_teste.yaml` em um YAML temporário, e só
+mudam o filtro e a saída:
+```yaml
+entrada:
+  filtro:
+    dataset_filtro: {"fold": 12}   # sem filtro_externo: a coluna alvo não vale aqui
+saida:
+  arquivo: "saida12/saida_qwen7b(d19)_fold12.parquet"
+```
+`A`, professor e GPT-5 já têm os 471 documentos extraídos: são recortados das
+saídas completas, sem nova inferência. O registro de cada extração (origem, modelo,
+versão do lb-ds, erros) fica em `saida12/extracoes_fold12.csv`.
+
+---
+
+# Passo 09 - Teste final no fold 12: comparação e leitura
+
+```bash
+lbds-comparar --config 09_compara_fold12.yaml
+python 07_avaliacao_llm.py --fold12 --tokens          # estima os tokens antes de chamar o juiz
+python 07_avaliacao_llm.py --fold12 --protocolos b b16 c d16 d17 d18 d19 d20 d1 d1a d1b a prof base
+```
+
+## 9.1 Roteiro
+
+1. **Comparar** com `09_compara_fold12.yaml`: modelos, campos e métricas do
+   `06_compara_todos.yaml`, a ROPE de 8.2 e só os recortes `Q2a_cl_controlado` e
+   `Q4b_unfreeze`, mais os 3 contrastes de `Controle_replicas` (`D1`, `D1a`, `D1b`).
+   O YAML já trata dois cuidados:
+   - filtrar por `dados/filtro_documentos_experimento_summa_fold12.csv` (471), e não
+     pela divisão (469): os 2 ausentes dela são os que o zero-shot errou, e
+     excluí-los favoreceria o `A`;
+   - usar `pasta_parquet: "compara12/"`: o cache de `compara/` é identificado pelo
+     nome do parquet e ignora o filtro.
+2. **Avaliar com os juízes**, sob demanda, com `07_avaliacao_llm.py --fold12`. As
+   notas ficam em `avaliacao_llm_fold12/<juiz>/`, sem alterar `saida/` nem `saida12/`.
+3. **Reportar os dois períodos lado a lado**, mesmos contrastes em duas colunas
+   (principal / 2026), com diferença média, intervalo de credibilidade de 95%,
+   direção e veredito. Distinguir no texto `incerto` por falta de poder de
+   `equivalente` — são leituras diferentes.
+
+> A comparação e os juízes são **de uso único**. O valor do fold 12 vem de nenhum resultado
+> dos protocolos nele ter orientado decisões. Rodar, não gostar do resultado e
+> reselecionar protocolos, recortes, juízes ou ROPE destrói o holdout.
+
+## 9.2 Leitura dos resultados
 
 **Deriva de distribuição não invalida os contrastes.** Acórdãos de 2026 podem
-diferir dos de 2022–2024 por outros motivos além do tempo (matéria, redação,
+diferir dos do conjunto principal por outros motivos além do tempo (matéria, redação,
 composição do colegiado). Mas a análise é sobre **diferenças pareadas por
 documento** entre protocolos: uma deriva que afete todos os protocolos igualmente
 cancela no delta. O que ela muda são os escores absolutos, não os contrastes — a
@@ -307,9 +438,11 @@ estratificação de dificuldade do fold 12 é 162 fácil / 179 médio / 128 dif�
 calculados globalmente. Isso não afeta os contrastes (pareados dentro do mesmo
 conjunto), mas desaconselha a leitura direta entre períodos.
 
-**A referência de 2026 é o professor, não humano.** O que a análise confirma é que
+**A referência das métricas automáticas é o professor, não humano.** O que elas confirmam é que
 *a concordância com o professor persiste em documentos posteriores ao cutoff* — não
 que a qualidade persiste. Mesma ressalva de referência fraca da análise principal.
+Os juízes LLM avaliam cada extração contra a íntegra, sem usar o professor como
+gabarito, e por isso complementam essa leitura.
 
 **O que isso entrega.** Um controle de contaminação out-of-time sobre documentos
 que nenhum dos modelos envolvidos poderia ter memorizado, respondendo
@@ -319,11 +452,11 @@ antecipadamente à crítica de que os ganhos do currículo vieram do pré-treino
 
 # Observações Importantes (Dicas de Treinamento)
 
-- **Comparação de Extrações**: Para gerar divisões completas e consistentes, configure `ignorar_erro_extracao: false`. Se estiver como `true`, arquivos com erro de extração pelo modelo base serão ignorados. Ao manter `false`, eles são contabilizados e classificados (geralmente como "difíceis"), o que é o comportamento desejado para garantir que o modelo aprenda com seus erros de formato.
+- **Falhas de extração na comparação**: `ignorar_erro_extracao` decide se as saídas inválidas contam. Com `false`, elas entram com nota 0 e, na divisão, caem na faixa difícil. Com `true`, os documentos com falha são ignorados. O Summa usou `true` na divisão (Passo 03) e `false` nas comparações dos protocolos (Passos 06 e 09).
 - **Full Finetuning (Ex: Protocolo C)**: 
   - **Precisão Automática:** O treinamento exige que o modelo seja carregado em pesos nativos e destravados de meia precisão (bfloat16). Para facilitar, ao definir `tipo: "full"` na divisão de currículo do YAML, o framework tem inteligência de **automaticamente forçar `nbits=16`** e recarregar o modelo da VRAM na precisão correta para você, desativando a quantização.
-  - **Learning Rate (CRÍTICO):** A taxa de aprendizado para Full FT deve ser rigorosamente menor que a de LoRA. Enquanto LoRA funciona perfeitamente com `2e-4`, um Full FT explodirá os gradientes (Loss NaN ou Inf) se usar essa taxa. **Sugestão: use `5e-6` ou no máximo `1e-5`** para treinamentos Full (protocolos C e D).
-  - **Contexto (max_seq_length):** Em sequências muito longas (ex: 8192, 16384), a instabilidade numérica é amplificada. Certifique-se de que a `learning_rate` está correta na divisão do YAML, pois ela sobrescreve a global. Opcionalmente, pode configurar `max_grad_norm: 0.3` na seção `treinamento` para clipar os gradientes se a instabilidade persistir.
+  - **Learning Rate (CRÍTICO):** A taxa de aprendizado do Full FT deve ser menor que a de LoRA: aqui, `5e-6` contra `2e-5`. Taxas altas demais no Full FT explodem os gradientes (Loss NaN ou Inf).
+  - **Contexto (max_seq_length):** Em sequências muito longas (ex: 8192, 16384), a instabilidade numérica é amplificada. Certifique-se de que a `learning_rate` está correta na divisão do YAML, pois ela sobrescreve a global. Se a instabilidade persistir, reduza o `max_grad_norm` (padrão 1,0); `D19`, `D20` e `D25` usam 0,3.
 - **Liger Kernel Inteligente (Múltiplas GPUs e SDPA)**:
   - O framework possui uma inteligência embarcada para garantir que o **Liger Kernel** calcule a perda corretamente e sem erros (como os problemas de `NaN` no `eval_loss` ou travamentos por *device mismatch*).
   - **Uso sem Flash Attention 2:** Se o `flash_attention_2` não estiver disponível no servidor, a atenção padrão (SDPA) será usada. O sistema desativará automaticamente a *Fused Cross Entropy* do Liger, evitando o bug de `NaN` em 16-bits. É recomendado instalar o flash attention 2 para reduzir consideravelmente o uso de VRAM.
@@ -339,6 +472,6 @@ antecipadamente à crítica de que os ganhos do currículo vieram do pré-treino
   **Decisões e Parâmetros Extraídos para a Dissertação:**
   - **Estratégia de Amostragem:** O Grupo 1 foi estratificado utilizando distância do cosseno (mínimo de 0.15 via modelo Athos/STJ) para garantir diversidade. O Grupo 2 adotou um corte temporal posterior (acórdãos de 25/05/2026) para evitar *data leakage* durante a avaliação.
   - **Destilação Segura:** A escolha da API do OpenRouter com diretrizes de *Zero Data Retention* garantiu a não retenção de dados e a manutenção da propriedade intelectual. Aceitou-se intencionalmente um trade-off de tempo de resposta via sufixo `:poor` para viabilizar custos do projeto.
-  - **Aprendizado por Erro de Formato:** Manter `ignorar_erro_extracao: false` foi uma decisão consciente para incluir falhas prévias de formatação do modelo base como casos "difíceis", forçando o aprendizado corretivo dessa estrutura no fine-tuning.
-  - **Estabilidade do Full Finetuning:** Foi diagnosticado que taxas comuns de LoRA explodem o gradiente no Full FT. Firmou-se o uso de *learning rates* reduzidas (`5e-6` a `1e-5`) e o clip de gradientes (`max_grad_norm: 0.3`) como requisitos para estabilizar sequências longas.
+  - **Falhas de Formato do Modelo Base:** A divisão foi gerada com `ignorar_erro_extracao: true`. Das 143 falhas do zero-shot, 114 ficaram fora e 29 entraram como casos difíceis (Passo 03).
+  - **Estabilidade do Full Finetuning:** Taxas comuns de LoRA explodem o gradiente no Full FT. As etapas Full usam `5e-6`, com as exceções da tabela do Passo 04. O clip de gradientes é 1,0, e 0,3 só em `D19`, `D20` e `D25`.
   - **Engenharia de Hardware/VRAM:** Para gerenciar incompatibilidades de *device mismatch* e `NaN` em 16-bits, optou-se pela desativação cirúrgica da *Fused Cross Entropy* do Liger Kernel em setups multicore ou sem Flash Attention 2, sem perder o ganho de memória nas camadas subjacentes.

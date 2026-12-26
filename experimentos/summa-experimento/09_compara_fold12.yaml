@@ -11,7 +11,7 @@
 #   saída ......... compara12/, separada porque o cache de JSONs é identificado
 #                   pelo nome do parquet e ignora o filtro
 # Protocolos fora dos recortes entram só nas tabelas e gráficos descritivos.
-# Desenho e leitura dos resultados: README_SUMMA_EXPERIMENTO.md, seção 7.
+# Desenho e leitura dos resultados: README_SUMMA_EXPERIMENTO.md, Passos 08 e 09.
 # Executar com: lbds-comparar --config 09_compara_fold12.yaml
 # ==========================================================================
 
