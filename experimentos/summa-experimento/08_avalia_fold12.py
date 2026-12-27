@@ -11,19 +11,22 @@ coluna 'alvo' da divisão não vale para ele. Desenho da análise: README_SUMMA_
 O que o script faz:
   - Protocolos treinados: lê o 05_extracao_<p>_teste.yaml, troca só o filtro e a saída e roda
     o lbds-extrair, um processo por protocolo. O YAML derivado é temporário e não fica gravado.
-  - a (zero-shot), prof (professor), base (GPT-5) e sabia5 (Sabiá-5): são recortados das saídas
-    de ./saida, sem nova inferência. A do Sabiá-5 vem do 02_summa_sabia5.yaml (API), que precisa
-    ser executado antes e só tem o fold 12.
+  - a (zero-shot), prof (professor) e base (GPT-5): já têm o fold 12 extraído. São recortados
+    das saídas completas de ./saida, sem nova inferência.
   - Confere os 471 IDs de cada saída e registra a execução em saida12/extracoes_fold12.csv.
 
 Saídas em ./saida12, com o sufixo _fold12. A pasta ./saida é apenas lida.
 Rodar de novo retoma o que falta: protocolos completos são pulados e o limite de tentativas
 por documento é o mesmo do teste principal.
 
+Com --graficos nada é extraído: se a extração de todos os protocolos terminou e a comparação já foi
+feita, redesenha os gráficos a partir da planilha existente, sem recalcular notas nem estatísticas.
+
 Exemplos:
   python 08_avalia_fold12.py --conferir              # confere modelos e IDs, sem gravar nada
   python 08_avalia_fold12.py                         # todos os protocolos
   python 08_avalia_fold12.py --protocolos d1 d1a d1b # só os informados
+  python 08_avalia_fold12.py --graficos              # só atualiza os gráficos da comparação
 
 Próximos passos: 09_compara_fold12.yaml (comparação) e 07_avaliacao_llm.py --fold12 (juízes).
 '''
@@ -49,18 +52,16 @@ PASTA_ORIGEM = os.path.join(SCRIPT_DIR, 'saida')      # extrações completas (s
 PASTA_FOLD12 = os.path.join(SCRIPT_DIR, 'saida12')
 ARQUIVO_IDS = os.path.join(SCRIPT_DIR, 'dados', 'filtro_documentos_experimento_summa_fold12.csv')
 ARQUIVO_CONTROLE = os.path.join(PASTA_FOLD12, 'extracoes_fold12.csv')
+YAML_COMPARACAO = os.path.join(SCRIPT_DIR, '09_compara_fold12.yaml')
 YAML_ORIGEM = '05_extracao_{protocolo}_teste.yaml'
 SAIDA_PROTOCOLO = 'saida_qwen7b({protocolo})_fold12.parquet'
 
-# Extrações da etapa 02 que contêm o fold 12: {protocolo: (origem em ./saida, saída em ./saida12)}
+# Extrações completas que já contêm o fold 12: {protocolo: (origem em ./saida, saída em ./saida12)}
 RECORTES = {
     'a': ('saida_qwen7b.parquet', 'saida_qwen7b(a)_fold12.parquet'),
     'prof': ('saida_or_235b.parquet', 'saida_or_235b(prof)_fold12.parquet'),
     'base': ('saida_oa_gpt5.parquet', 'saida_oa_gpt5(base)_fold12.parquet'),
-    'sabia5': ('saida_sabia5.parquet', 'saida_sabia5(sabia5)_fold12.parquet'),
 }
-# YAML que gera a origem, para a mensagem de erro quando ela falta ou está incompleta
-YAML_RECORTE = {'sabia5': '02_summa_sabia5.yaml'}
 
 # Tempo para o lbds-extrair gravar o parcial e liberar a GPU quando o job é interrompido
 ESPERA_INTERRUPCAO_S = 90
@@ -161,13 +162,12 @@ def validar_protocolo(protocolo, ids):
     """
     if protocolo in RECORTES:
         origem = os.path.join(PASTA_ORIGEM, RECORTES[protocolo][0])
-        dica = f' (rode: lbds-extrair --config {YAML_RECORTE[protocolo]})' if protocolo in YAML_RECORTE else ''
         if not os.path.isfile(origem):
-            return origem, [f'arquivo não encontrado: {origem}{dica}']
+            return origem, [f'arquivo não encontrado: {origem}']
         chaves = set(pd.read_parquet(origem, columns=['chave'])['chave'].astype(str).str.strip())
         faltam = len(ids - chaves)
         return f'recorte de saida/{RECORTES[protocolo][0]}', (
-            [f'{faltam} documentos do fold 12 ausentes em {origem}{dica}'] if faltam else [])
+            [f'{faltam} documentos do fold 12 ausentes em {origem}'] if faltam else [])
 
     from lbds.extracao.batch import carregar_config, validar_config
     with yaml_temporario(protocolo) as caminho, contextlib.redirect_stdout(io.StringIO()):
@@ -268,6 +268,49 @@ def processar(protocolo, ids, modelo):
         return False
 
 
+# ---------------------------------------------------------------------------
+# Gráficos da comparação
+# ---------------------------------------------------------------------------
+
+def extracao_finalizada(protocolo, ids):
+    """True se a saída tem os 471 IDs e não há mais tentativas a fazer.
+
+    Documentos com JSON inválido em todas as tentativas continuam com erro. O registro em
+    extracoes_fold12.csv, feito quando o lbds-extrair termina, separa esse caso de uma extração
+    ainda em andamento.
+    """
+    sit = situacao(protocolo, ids)
+    if not ids_conferem(sit):
+        return False
+    if protocolo in RECORTES or sit['erros'] == 0:
+        return True
+    return os.path.isfile(ARQUIVO_CONTROLE) and protocolo in set(pd.read_csv(ARQUIVO_CONTROLE)['protocolo'])
+
+
+def atualizar_graficos(protocolos, ids):
+    """Redesenha os gráficos da comparação do fold 12. Retorna o código de saída do lbds-comparar."""
+    faltam = [p for p in protocolos if not extracao_finalizada(p, ids)]
+    if faltam:
+        sys.exit(f'❌ Gráficos não atualizados: extração não finalizada em {" ".join(faltam)}')
+
+    with open(YAML_COMPARACAO, encoding='utf-8') as f:
+        config = yaml.safe_load(f)
+    planilha = os.path.join(SCRIPT_DIR, config['saida']['pasta'], f"{config['saida']['arquivo_base']}.xlsx")
+    comando = f'lbds-comparar --config {os.path.basename(YAML_COMPARACAO)}'
+    if not os.path.isfile(planilha):
+        sys.exit(f'❌ Gráficos não atualizados: a comparação ainda não foi feita. Rode: {comando}')
+    # Extração mais nova que a planilha: os gráficos misturariam dados de momentos diferentes
+    entradas = [m['arquivo'] for m in (config['modelo_base'], *config['modelos_comparacao'])]
+    novas = [a for a in entradas if os.path.getmtime(os.path.join(SCRIPT_DIR, a)) > os.path.getmtime(planilha)]
+    if novas:
+        sys.exit(f'❌ Gráficos não atualizados: extrações mais novas que a comparação ({", ".join(novas)}).\n'
+                 f'   Refaça a comparação completa: {comando}')
+
+    print('Extração finalizada: atualizando os gráficos da comparação\n', flush=True)
+    return subprocess.run([sys.executable, '-m', 'lbds', 'comparar', '--config', YAML_COMPARACAO, '--graficos'],
+                          cwd=SCRIPT_DIR).returncode
+
+
 def main():
     todos = [*RECORTES, *protocolos_treinados()]
     parser = argparse.ArgumentParser(description='Extração do fold 12 (teste final) do SUMMA')
@@ -275,7 +318,11 @@ def main():
                         help=f'Protocolos a processar (padrão: todos — {" ".join(todos)})')
     parser.add_argument('--conferir', action='store_true',
                         help='Mostra a situação, os modelos e os problemas encontrados; não grava nada')
+    parser.add_argument('--graficos', action='store_true',
+                        help='Só atualiza os gráficos da comparação, se a extração de todos já terminou')
     args = parser.parse_args()
+    if args.graficos and (args.conferir or args.protocolos != todos):
+        parser.error('--graficos vale para todos os protocolos e não combina com --conferir nem --protocolos')
 
     protocolos = list(dict.fromkeys(p.lower() for p in args.protocolos))
     desconhecidos = [p for p in protocolos if p not in todos]
@@ -288,6 +335,9 @@ def main():
     if set(integras.loc[integras['fold'] == 12, 'seq_documento_acordao'].astype(str)) != ids:
         sys.exit('❌ Os documentos do fold 12 nas íntegras diferem da lista em dados/')
     print(f'Fold 12: {len(ids)} documentos | saídas em {PASTA_FOLD12}\n')
+
+    if args.graficos:
+        sys.exit(atualizar_graficos(todos, ids))
 
     # Tudo é validado antes da primeira extração, para um job longo não falhar no meio
     pendentes, com_problema = {}, []

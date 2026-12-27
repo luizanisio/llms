@@ -92,6 +92,8 @@ O que muda em relação ao teste principal:
   glm52 0,0398). Não há calibração, e `--rope-protocolos` é recusado. O `sabia4` não tem ROPE do teste
   principal: o resumo dele sai sem análise bayesiana.
 - **Lista padrão:** a de `PROTOCOLOS` mais `b16`, `d1a` e `d1b`.
+- **Modelo do juiz `sabia5`:** `mt:S5:m:l`. O `mt:S5-free`, usado no teste principal, foi desativado pela
+  Maritaca em 18/11/2026.
 - **Leitura:** com 471 documentos não há poder para declarar equivalência nas notas. `incerto` não é
   falha de replicação.
 

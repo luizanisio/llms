@@ -114,6 +114,13 @@ pipelines com etapa `full` e LoRA aplicado, faz `merge_adapter() → save_pretra
 unmerge_adapter()` e remove os arquivos do adaptador, de modo que a pasta de saída sempre contém um
 modelo full auto-contido. Pipelines LoRA puro salvam só o adaptador.
 
+O modelo salvo é o checkpoint de menor loss na validação da própria etapa (`load_best_model_at_end`), e
+cada etapa sobrescreve a anterior. O modelo final, usado nas extrações, é portanto o melhor da **última
+etapa**. Em D2, D4, D6, D12, D14 e D15 (SUMMA e PubMed) e no D12 do SemClinBr, a menor loss do treino
+inteiro ficou numa etapa anterior e não corresponde ao modelo salvo. Os gráficos e tabelas `custo_*` das
+comparações `todos` usam o checkpoint do modelo salvo. Os gerados com o `lb-ds` até a 0.2.1, como os do artigo,
+usam o mínimo do treino inteiro e, nesses protocolos, subestimam o custo do modelo avaliado.
+
 ### Mapa por família de protocolo
 
 | Família | Protocolos | Etapas | nbits das etapas LoRA | Na fronteira de regime | Artefato salvo |
@@ -195,7 +202,7 @@ O filtro `fold <= 10` reduz o teste de 4.430 para 3.948 documentos. Os 482 resta
 aos folds 11 (388 > piloto qualificação) e 12 (94 > inéditos):
 
 - **Fold 11:** holdout intermediário.
-- **Fold 12:** acórdãos publicados em 2026, posteriores ao cutoff de todos os modelos (469 na
+- **Fold 12:** acórdãos publicados em 2026, posteriores ao cutoff dos modelos que extraem (469 na
   divisão, de 471 nas íntegras). Reservado para a validação out-of-time, ainda não executada
   (`summa-experimento/README_SUMMA_EXPERIMENTO.md`, Passos 08 e 09). A coluna `alvo` não vale para ele: o
   filtro `fold <= 10` o removeu de treino, validação e teste em todos os protocolos.
@@ -276,9 +283,9 @@ Uso do script, perfis e retomada: `summa-experimento/07_avaliacao_llm.md`.
   modelo usado em cada protocolo está na tabela de custos do `RESUMO_AVALIACAO_LLM.md` e no
   `config_juiz_{p}.yaml`.
 - **Passadas:** uma por protocolo. A variabilidade do juiz é estimada pelas réplicas.
-- **Cobertura:** base (GPT-5), prof, A, B, C e D1–D25, 3.948 itens cada, mais D1a e D1b para a
-  calibração. B16 foi avaliado depois (09/11) e ainda não está na lista `PROTOCOLOS` do script
-  nem no resumo; B16R8 não foi avaliado.
+- **Cobertura:** base (GPT-5), prof, A, B, B16, C e D1–D25, 3.948 itens cada, mais D1a e D1b para a
+  calibração. O B16 foi avaliado depois (09/11): entra nos recortes Q2a e Q6a, mas não na lista
+  `PROTOCOLOS` do script nem no resumo geral. O B16R8 não foi avaliado.
 - **ROPE Likert:** calibrada pelas réplicas D1, D1a e D1b (`ROPE_PROTOCOLOS`) com o
   `calibrar_rope()` de `lbds.avaliacao.pipeline` (pacote lb-ds; antigo `src/realizar_avaliacoes.py`): para cada par, a menor margem em que ele sai
   `equivalente` ao limiar 0,95; a ROPE é a maior delas. Último `--resumo` (15/11/2026):
@@ -293,7 +300,8 @@ Uso do script, perfis e retomada: `summa-experimento/07_avaliacao_llm.md`.
 - **Recortes:** `--resumo --recorte <Qx> --protocolos ...` grava um resumo por questão de
   pesquisa em `avaliacao_llm/recortes/<recorte>/`, com a mesma ROPE. Os comandos estão no
   cabeçalho do `07_avaliacao_llm.py`. Recortes atuais do GPT-5: Q1, Q2a–Q2c, Q3a, Q3b, Q4a, Q4b,
-  Q5, Q6a–Q6c e Melhores_D9_D22.
+  Q5, Q6a–Q6c, Melhores_D9_D22 e Melhores_D9_D16_D22. Os perfis `sabia5` e `glm52` só têm os dois
+  recortes "Melhores"; no `sabia5` o B16 também foi avaliado (10/11), mas não entrou em nenhum resumo.
 
 **Robustez ao juiz.** Dois juízes adicionais, em perfis isolados (pastas e cópias de parquet
 próprias, sem tocar nas notas do GPT-5), verificam a sensibilidade das conclusões ao juiz. Cada
@@ -301,30 +309,37 @@ um tem a própria ROPE, calibrada nas réplicas avaliadas por ele:
 
 | Perfil | Modelo | Protocolos avaliados | ROPE Likert | Último resumo |
 |---|---|---|---|---|
-| `sabia5` | `mt:S5-free:m:l` | os mesmos 30 do GPT-5 + D1a, D1b | 0,0492 | 15/11/2026 |
-| `glm52` | `or:z-ai/glm-5.2:floor:m:l` | base, prof, A, D1, D9, D22 + D1a, D1b | 0,0398 | 15/11/2026 |
+| `sabia5` | `mt:S5-free:m:l` (D9 e D22: `mt:S5:m:l`) | os mesmos 30 do GPT-5 + D1a, D1b | 0,0492 | 15/11/2026 |
+| `glm52` | `or:z-ai/glm-5.2:floor`, com ou sem `:m:l` | base, prof, A, D1, D9, D22 + D1a, D1b | 0,0398 | 15/11/2026 |
 
-No glm52, D1 e D1a foram avaliados em 11/11 sem o sufixo `:m:l` (reasoning padrão do provedor),
-e D1b em 15/11 com ele. Os três raciocinaram (≈1.780, 1.900 e 1.920 tokens de saída por item),
+No glm52, base, prof, D1, D1a, D9 e D22 foram avaliados em 11 e 12/11 sem o sufixo `:m:l` (reasoning
+padrão do provedor); A (12/11), D1b (15/11) e D16 (21/11, fora do resumo geral) com ele. As três réplicas raciocinaram (≈1.780, 1.900 e 1.920 tokens de saída por item),
 mas o resumo avisa que a ROPE inclui essa diferença de configuração.
 
 **Validação do juiz contra humanos** (`avaliacao_llm_humana/`): 70 documentos estratificados ×
 3 fontes (GPT-5, Qwen 235B, Qwen 7B), 3 rodadas por juiz candidato, analisados com
 `lbds-avaliar` (κw ponderado, equivalência bayesiana das notas e da decisão adequado/
-inadequado). A coleta humana via Label Studio está em andamento (um avaliador até agora). Não
-entra no artigo do SAC; será reportada na dissertação.
+inadequado). A coleta humana via Label Studio foi encerrada com 3 especialistas e **22 documentos**
+(os inéditos, todos do fold 12): 66 itens e 198 julgamentos. Os outros 48 documentos só têm as notas
+dos juízes. Análise final em `avaliacao_llm_humana/analise_humanos/` (01/12/2026):
+
+- concordância entre os especialistas abaixo do critério (κ de Light 0,2175; Fleiss −0,0551; mínimo 0,60);
+- nenhum dos quatro juízes validado (κw de 0,4005 a 0,4765; mínimo 0,60);
+- ROPE calibrada pelos especialistas de 1,4085 ponto, larga demais para uma escala de 1 a 4.
+
+Não entra no artigo do SAC; será reportada na dissertação.
 
 ### 5.3 NER (SemClinBr)
 
-O SemClinBr não usa juiz LLM. A variável primária é o NER-F1 do `07_avaliar_ner.py`
-(strict/lenient/flexible/relaxed, por documento de teste e por protocolo, sobre os mesmos parquets
+O SemClinBr não usa juiz LLM. Os vereditos usam o ROUGE-L (§5.1); o NER-F1 do `07_avaliar_ner.py` é uma
+trilha exploratória (strict/lenient/flexible/relaxed, por documento de teste e por protocolo, sobre os mesmos parquets
 dos passos 02 e 05; saída em `compara/ner/`). Estatística: Friedman + Wilcoxon com Holm + tamanho
 de efeito. O `08_baseline_clinicalnerpt.py` roda os modelos `pucpr/clinicalnerpt-*` (BioBERTpt)
 no mesmo split de teste como baseline externo (`saidas/avaliacao_ner/comparacao_baseline.*`).
 
 ---
 
-## 6. Estado dos protocolos (15/11/2026)
+## 6. Estado dos protocolos (26/12/2026)
 
 Todos os 31 protocolos estão treinados, extraídos no teste e incluídos no `06_compara_todos.yaml`
 nos três experimentos. Alguns treinos e extrações rodaram em outros servidores e só os artefatos
@@ -341,7 +356,7 @@ As taxas de JSON inválido abaixo referem-se ao parquet de teste de cada protoco
 | JSON inválido | C, D1–D6, D1a, D1b, D11–D14: 3,3%–7,3% (máx. D11, 7,29%); D15: 1,2%; demais ≤ 0,51% (incluindo D19, D20, D25) | ≤ 4,06% (máx. D3; cada documento vale 0,51%) | ≤ 0,2%, exceto D24 (1,12%) |
 | Comparação `06_compara_todos` | 14/10/2026 | 13/10/2026 (após retreino de D16–D25 com warmup 5) | 25/09/2026 |
 | Avaliação adicional | Juiz LLM (§5.2) | NER-F1 + ClinicalNERpt (§5.3) | — |
-| Pendente | recortes `prof-equivalentes` e `Q3a` do sabia5 (ROPE antiga); validação out-of-time no fold 12 | — | — |
+| Pendente | validação out-of-time no fold 12; B16 no resumo geral dos juízes | — | — |
 
 No SUMMA, as falhas de JSON concentram-se nos protocolos com etapa `full` segmentada; os full sem
 fronteira de regime (D19, D20, D25) ficam ≤ 0,51%.

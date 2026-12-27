@@ -87,13 +87,10 @@ lbds-extrair --config 02_summa_7b_hpc.yaml
 lbds-extrair --config 02_summa_gpt5.yaml
 ```
 
-## 2.4 Comparação Sabiá 4
-- **API:** Maritaca
-- **Versão do modelo:** `sabiá-4`
-- **Treinamento:** até 08/2024
-- Janela 128k
-- Nome: sabia-4 ou sabia-4-2026-01-06
+## 2.4 Sabiá-4 (fora das análises)
+- **API:** Maritaca (`sabia-4` ou `sabia-4-2026-01-06`); treinamento até 08/2024; janela 128k
 - **Cobertura:** só o fold 12, com 468 dos 471 documentos
+- **Uso:** nenhum. O Sabiá-5 participa do estudo só como juiz (Passo 07), não como extrator.
 
 **Comando:**
 ```bash
@@ -363,7 +360,9 @@ parecidos com os do teste principal, e as métricas automáticas usam a compara�
 A cobertura é decidida por esses critérios **antes** de olhar as notas do fold 12,
 nunca em função delas. Se não couber avaliar todos, a prioridade é: os 8 protocolos
 dos dois recortes; `D1`, `D1a` e `D1b` (controle negativo); `A`, professor e GPT-5
-(referências). Cada juiz usa um único modelo e configuração em todos os protocolos.
+(referências). Cada juiz usa um único modelo e
+configuração em todos os protocolos. O juiz sabia5 usa o `mt:S5`, porque o `mt:S5-free` do teste
+principal, com o qual a ROPE dele foi calibrada, foi desativado em 18/11/2026.
 
 ## 8.3 Extração
 
@@ -396,6 +395,7 @@ versão do lb-ds, erros) fica em `saida12/extracoes_fold12.csv`.
 
 ```bash
 lbds-comparar --config 09_compara_fold12.yaml
+python 08_avalia_fold12.py --graficos                 # opcional: só redesenha os gráficos da comparação
 python 07_avaliacao_llm.py --fold12 --tokens          # estima os tokens antes de chamar o juiz
 python 07_avaliacao_llm.py --fold12 --protocolos b b16 c d16 d17 d18 d19 d20 d1 d1a d1b a prof base
 ```
@@ -411,6 +411,12 @@ python 07_avaliacao_llm.py --fold12 --protocolos b b16 c d16 d17 d18 d19 d20 d1 
      excluí-los favoreceria o `A`;
    - usar `pasta_parquet: "compara12/"`: o cache de `compara/` é identificado pelo
      nome do parquet e ignora o filtro.
+
+   Para redesenhar só os gráficos, por exemplo depois de atualizar o `lb-ds`, use
+   `08_avalia_fold12.py --graficos`. Notas e estatísticas não são recalculadas. O script
+   recusa se faltar alguma extração ou se houver extração mais nova que a planilha. O custo até
+   o checkpoint do modelo gravado exige um `lb-ds` posterior ao 0.2.1; a versão não altera a
+   extração nem as notas.
 2. **Avaliar com os juízes**, sob demanda, com `07_avaliacao_llm.py --fold12`. As
    notas ficam em `avaliacao_llm_fold12/<juiz>/`, sem alterar `saida/` nem `saida12/`.
 3. **Reportar os dois períodos lado a lado**, mesmos contrastes em duas colunas

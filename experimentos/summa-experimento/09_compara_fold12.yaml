@@ -10,7 +10,6 @@
 #   ROPE .......... a do teste principal, sem recalibrar
 #   saída ......... compara12/, separada porque o cache de JSONs é identificado
 #                   pelo nome do parquet e ignora o filtro
-# O Sabiá-5 entra como referência externa, fora dos recortes.
 # Protocolos fora dos recortes entram só nas tabelas e gráficos descritivos.
 # Desenho e leitura dos resultados: README_SUMMA_EXPERIMENTO.md, Passos 08 e 09.
 # Executar com: lbds-comparar --config 09_compara_fold12.yaml
@@ -242,13 +241,6 @@ modelos_comparacao:
     alias: "D25"
     familia: "Qwen-7B"
     pasta_treinamento: "treinos/Qwen2.5-7B-Instruct(d25)"
-  # --- Sabiá-5: extrator de referência (API), só descritivo ---
-  #   As métricas medem fidelidade ao professor e favorecem os alunos; para D9 x Sabiá-5,
-  #   ler as notas do juiz GPT-5 (07_avaliacao_llm.py --fold12)
-  - arquivo: "saida12/saida_sabia5(sabia5)_fold12.parquet"
-    rotulo: "Sabia-5"
-    alias: "Sabia5"
-    familia: "Sabia-5"
 
 # Configuração das Métricas e Campos
 configuracao_comparacao:

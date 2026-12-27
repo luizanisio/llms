@@ -110,6 +110,7 @@ PROTOCOLOS_FOLD12 = PROTOCOLOS + ['b16', 'd1a', 'd1b']
 #   protocolos             lista usada sem --protocolos (None → PROTOCOLOS)
 #   rope_fold12            ROPE Likert do teste principal para este juiz (calibrada em D1/D1a/D1b),
 #                          usada só com --fold12; None → resumo sem análise bayesiana
+#   modelo_fold12          (opcional) modelo usado com --fold12 no lugar de 'modelo'
 #
 # Com --fold12 todo perfil é isolado e a pasta passa a ser PASTA_AVALIACAO_FOLD12/<juiz>.
 #
@@ -145,12 +146,13 @@ JUIZES = {
     # Terceiro juiz, já comparado aos avaliadores humanos em avaliacao_llm_humana/saida_sabia5_0*
     # com 'mt:sabia-5'.
     'sabia5': {
-        'modelo': 'mt:S5-free:m:l',
+        'modelo': 'mt:S5-free:m:l',     # usado no teste principal; desativado pela Maritaca em 18/11/2026
+        'modelo_fold12': 'mt:S5:m:l',
         'pasta': './avaliacao_llm/sabia5',
         'isolado': True,
         'workers': 10,
         'tentativas': 20,
-        'tokens_saida_estimado': 20,    # sem reasoning: ~18 tokens/instância na avaliação humana
+        'tokens_saida_estimado': 4000,  # reasoning médio: ~4.000 tokens/instância no teste principal
         'protocolos': None,
         'rope_fold12': 0.0492,
     },
@@ -160,7 +162,7 @@ JUIZES = {
         'isolado': True,
         'workers': 5,
         'tentativas': 20,
-        'tokens_saida_estimado': 20,    # sem reasoning: ~18 tokens/instância na avaliação humana
+        'tokens_saida_estimado': 4000,  # reasoning médio: ~4.000 tokens/instância no teste principal
         'protocolos': None,
         'rope_fold12': 0.0492,
     },
@@ -210,6 +212,7 @@ def aplicar_juiz(nome, fold12=False):
     TOKENS_SAIDA_ESTIMADO_POR_INSTANCIA = perfil['tokens_saida_estimado']
     FOLD12 = fold12
     if fold12:
+        MODELO_JUIZ = perfil.get('modelo_fold12', perfil['modelo'])
         PASTA_SAIDA_EXTRACAO = PASTA_EXTRACAO_FOLD12
         # Mantém juntos os perfis que já dividem a pasta (sabia5 e sabia5p)
         subpasta = os.path.basename(perfil['pasta']) if perfil['isolado'] else nome
