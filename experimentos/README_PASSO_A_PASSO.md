@@ -33,6 +33,23 @@ gabarito) ficam no README de cada pasta.
 `misc.pastas_base` e `misc.pastas_modelos` os caminhos aceitos para o experimento e para os
 modelos base; acrescente os da sua máquina.
 
+### Modelo base: baixar e testar
+
+Baixe o modelo antes de começar, em uma das pastas de `misc.pastas_modelos`. Os YAMLs usam o nome da
+pasta local, sem o `Qwen/`, e por isso o download automático não funciona: a mensagem do Hugging Face
+sugere informar um token, mas o que falta é a pasta do modelo. Para usar a pasta `_models/` do
+repositório, o caminho dela precisa estar nessa lista. A partir da raiz `llms/`:
+
+```bash
+# Baixar (o modelo é público, não precisa de token)
+python _models/baixar.py --modelo Qwen/Qwen2.5-7B-Instruct --pasta _models     # Summa e SemClinBr
+python _models/baixar.py --modelo Qwen/Qwen2.5-1.5B-Instruct --pasta _models   # PubMed
+
+# Testar: os scripts listam os modelos da pasta e fazem uma pergunta ao escolhido
+python _models/testar.py        # com Transformers, usado no treino
+python _models/testar_vllm.py   # com vLLM, usado na extração
+```
+
 ---
 
 ## 01 — Preparação dos dados

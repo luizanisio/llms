@@ -12,6 +12,10 @@ Os três experimentos compartilham a mesma grade de 31 protocolos treinados (B, 
 D1–D25, D1a, D1b) mais o zero-shot A, com a mesma topologia de etapas. Mudam o modelo aluno, a
 janela de contexto, o tamanho dos dados e a referência.
 
+> **Retreino em andamento (27/12/2026).** Até o `lb-ds` 0.2.1, o LoRA não era incorporado ao modelo salvo nos
+> protocolos com etapas LoRA e Full (D1–D6, D1a, D1b, D11, D12, D14 e D15). Os 12 serão retreinados com a 0.3.0. O §2
+> descreve o comportamento da 0.3.0 e, à parte, o que ocorreu nos treinos anteriores.
+
 ---
 
 ## 0. Visão geral
@@ -70,12 +74,12 @@ protocolos são comparáveis. Mas o caminho até ela não é o mesmo para todos:
 - **LoRA puro** (B, B16, B16R8, D7–D10, D16–D18, D21–D24): o adaptador é aplicado sobre os pesos
   originais do Qwen2.5, que o vLLM quantiza uma única vez.
 - **Full e mistos** (C, D1–D6, D1a, D1b, D11–D15, D19, D20, D25): o modelo é salvo em bf16
-  (`config.json` sem `quantization_config`) e o vLLM quantiza os pesos já modificados. Nos mistos
-  com etapas LoRA em 4 bits, esses pesos já passaram por NF4 durante o treino (§2), então a
-  quantização da inferência é a segunda.
+  (`config.json` sem `quantization_config`) e o vLLM quantiza os pesos já modificados, também uma
+  única vez. Nos mistos, o LoRA é somado aos pesos em 16 bits (§2), então o ajuste das etapas LoRA
+  também passa pela quantização. No LoRA puro, o adaptador fica fora dela.
 
 É uma limitação do setup de inferência a declarar ao comparar LoRA vs Full FT no SUMMA e no
-SemClinBr. No PubMed ela não existe na inferência, apenas no treino.
+SemClinBr. No PubMed ela não existe na inferência: a NF4 aparece só no treino das etapas LoRA em 4 bits.
 
 ---
 
@@ -97,27 +101,26 @@ com `full_com_sdpa: true` (troca de implementação de atenção). Toda fronteir
 otimizador Adam e o scheduler cosine; no modo fusão (`curriculum.fusao.ativo: true`) há um único
 `trainer.train()`, e as fronteiras viram marcadores de log.
 
-Antes de recarregar, o merge LoRA→base (`merge_adapter()`) só acontece se o pipeline tem etapa
-`full` **e** o LoRA já está aplicado. Na prática:
+O merge do LoRA só existe em pipelines com etapa `full`, no fim de cada sequência de etapas LoRA. Na prática:
 
-- **LoRA→Full:** merge na fronteira, salvamento e recarga em 16 bits.
-- **Full→LoRA:** **não há merge** (ainda não existe adaptador). Os pesos da etapa `full` são salvos
-  em bf16 e recarregados com o `nbits` global. Com `nbits: 4`, os pesos treinados em full são
-  quantizados para NF4 nesse ponto.
+- **LoRA→Full:** o LoRA é somado aos pesos base e a etapa `full` sempre recarrega o modelo mesclado, em 16 bits.
+- **Full→LoRA:** não há merge na fronteira (ainda não existe adaptador). Os pesos da etapa `full` são salvos
+  em bf16 e recarregados com o `nbits` global. Com `nbits: 4`, o LoRA treina sobre uma cópia deles em NF4. No fim
+  do treino, é somado aos pesos `full` em 16 bits.
 - **LoRA→LoRA com o mesmo `nbits`:** sem recarga. O adaptador permanece em VRAM e acumula
   treinamento entre etapas, sem reinicialização.
 
 ### Salvamento ao fim de cada etapa
 
-`_save_model()` é chamado ao fim de toda etapa (duas vezes: antes e depois do eval final). Em
-pipelines com etapa `full` e LoRA aplicado, faz `merge_adapter() → save_pretrained() →
-unmerge_adapter()` e remove os arquivos do adaptador, de modo que a pasta de saída sempre contém um
-modelo full auto-contido. Pipelines LoRA puro salvam só o adaptador.
+Em pipelines com etapa `full`, `ModelLoader.salvar_lora_mesclado()` soma o LoRA aos pesos base lidos do disco em
+16 bits, sem alterar nem requantizar o modelo em memória, e a pasta de saída fica com um modelo completo, sem
+adaptador. O treino para com erro se alguma camada não for aplicada, e `lora_mesclado.json` registra o merge. Entre
+etapas LoRA seguidas, a pasta fica com o adaptador. Pipelines LoRA puro salvam só o adaptador.
 
 O modelo salvo é o checkpoint de menor loss na validação da própria etapa (`load_best_model_at_end`), e
 cada etapa sobrescreve a anterior. O modelo final, usado nas extrações, é portanto o melhor da **última
-etapa**. Em D2, D4, D6, D12, D14 e D15 (SUMMA e PubMed) e no D12 do SemClinBr, a menor loss do treino
-inteiro ficou numa etapa anterior e não corresponde ao modelo salvo. Os gráficos e tabelas `custo_*` das
+etapa**. Nos treinos feitos até a 0.2.1, em D2, D4, D6, D12, D14 e D15 (SUMMA e PubMed) e no D12 do SemClinBr,
+a menor loss do treino inteiro ficou numa etapa anterior e não corresponde ao modelo salvo. Os gráficos e tabelas `custo_*` das
 comparações `todos` usam o checkpoint do modelo salvo. Os gerados com o `lb-ds` até a 0.2.1, como os do artigo,
 usam o mínimo do treino inteiro e, nesses protocolos, subestimam o custo do modelo avaliado.
 
@@ -129,8 +132,8 @@ usam o mínimo do treino inteiro e, nesses protocolos, subestimam o custo do mod
 | LoRA puro 16b | B16, B16R8, D16, D17, D18 | L (1 ou 4) | 16 | — | adaptador |
 | Full puro | C, D13 | F (1 ou 4) | — | — | full bf16 |
 | Full com unfreeze progressivo | D19, D20 | F ×4 (75→50→25→0%) | — | — | full bf16 |
-| Full→LoRA | D1, D1a, D1b, D3, D5, D11 | F → L… | 4 | sem merge; pesos FF recarregados em NF4 | full bf16 (merge final sobre base NF4) |
-| LoRA→Full | D2, D4, D6, D12, D14, D15 | L… → F… | 4 | merge em 4 bits + recarga em 16 bits | full bf16 |
+| Full→LoRA | D1, D1a, D1b, D3, D5, D11 | F → L… | 4 | sem merge; pesos FF recarregados em NF4 | full bf16 (merge final sobre os pesos FF em 16 bits) |
+| LoRA→Full | D2, D4, D6, D12, D14, D15 | L… → F… | 4 | merge em 16 bits + recarga em 16 bits | full bf16 |
 | Fusão LoRA | D21, D22, D23 | 1 trainer, 4 spans | 16 | — | adaptador |
 | Fusão LoRA 4b | D24 | 1 trainer, 10 spans | 4 | — | adaptador |
 | Fusão Full | D25 | 1 trainer, 10 spans | — (16 forçado) | — | full bf16 |
@@ -139,25 +142,31 @@ No modo fusão o regime e a precisão são únicos no run, e o `unfreeze_layers_
 vira gating de LR por grupo de camadas, sem congelamento. Com `fusao.tipo: full`, o `nbits` é
 forçado a 16.
 
-### Erro de quantização nos mistos com `nbits: 4`
+### Precisão nos mistos com `nbits: 4`
 
-Quando o merge ou o unmerge ocorre sobre um modelo em 4 bits (bitsandbytes NF4), o PEFT
-dequantiza cada camada, soma (ou subtrai) o delta LoRA e requantiza, recriando o `Params4bit`
-(`peft/tuners/lora/bnb.py`, `Linear4bit.merge/unmerge`). O framework emite warning explícito no
-merge de fronteira.
+Os pesos salvos não passam por NF4: a quantização existe só em memória, durante as etapas LoRA. Restam duas
+diferenças entre o modelo treinado e o salvo:
 
-- **LoRA→Full (D2, D4, D6, D12, D14, D15):** o merge de fronteira opera sobre a base NF4. As
-  etapas `full` seguintes partem desses pesos, recarregados em 16 bits.
-- **Full→LoRA (D1, D1a, D1b, D3, D5, D11):** não há merge na fronteira, mas os pesos treinados em
-  full são quantizados para NF4 ao entrar nas etapas LoRA. O modelo final é o merge do LoRA sobre
-  essa base NF4, salvo em bf16, e carrega o erro de quantização dos pesos FF.
-- **Ambas as direções:** o par `merge_adapter()`/`unmerge_adapter()` feito por `_save_model()` ao
-  fim de cada etapa LoRA requantiza a base NF4 em memória. A cada salvamento, a base sobre a qual
-  o adaptador continua treinando sofre um pequeno arredondamento adicional. Não ocorre em
-  pipelines LoRA puro, que não fazem merge.
+- **Base do LoRA:** o adaptador é treinado e avaliado sobre a base em 4 bits e somado aos pesos em 16 bits, ligeiramente
+  diferentes. O eval das etapas LoRA não mede o modelo mesclado. Nos pipelines que terminam em LoRA, ele é avaliado à
+  parte (`eval_loss_mesclado`, em `metrics_summary.json` e `RESUMO_TREINO.md`).
+- **Arredondamento em bf16:** o modelo mesclado é gravado na precisão do modelo base, e a parte do ajuste menor que meio
+  passo dessa precisão se perde. Medido com o adaptador do B do SUMMA: cosseno de 0,987 entre o ajuste gravado e o
+  exato, com erro relativo de 16%. Não ocorre no LoRA puro, em que o adaptador é aplicado sem merge.
 
-Os protocolos sem etapa LoRA em 4 bits não têm essa variável por construção: D16–D18, D21–D23,
+Os protocolos sem etapa LoRA em 4 bits não têm essas diferenças por construção: D16–D18, D21–D23,
 D19, D20 e D25. D24 é LoRA 4b fundido: não faz merge, mas treina sobre base NF4, como o B.
+
+### Treinos feitos até o `lb-ds` 0.2.1
+
+O merge era feito em memória, sobre a base NF4 (`merge_adapter()`), mas o `save_pretrained()` do PEFT gravava só o
+adaptador, removido em seguida. O LoRA não chegava ao modelo salvo:
+
+- **LoRA→Full (D2, D4, D6, D12, D14, D15):** a etapa `full` partiu do modelo base, sem o LoRA. A alta da loss na
+  fronteira desses treinos vem dessa perda, e não da troca de regime nem de requantização.
+- **Full→LoRA (D1, D1a, D1b, D3, D5, D11):** o modelo salvo é o da etapa `full` inicial, sem as etapas LoRA seguintes.
+
+Os resultados desses 12 protocolos serão substituídos pelos do retreino.
 
 ---
 

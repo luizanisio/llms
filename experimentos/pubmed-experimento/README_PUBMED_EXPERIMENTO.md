@@ -24,6 +24,8 @@ Para replicar o experimento (exemplo para o protocolo D1 / treinamento do modelo
 > ⚠️ **Antes de começar:** Certifique-se de que o ambiente Conda e as dependências (PyTorch, vLLM, Flash-Attention, Liger-Kernel) estão configurados corretamente.  
 👉 **Leia as instruções completas no arquivo central: [experimentos/README.md](../README.md)**
 
+**Modelo base:** `Qwen2.5-1.5B-Instruct`, que precisa estar na máquina antes do passo 02. Veja como [baixar e testar o modelo base](../README_PASSO_A_PASSO.md#modelo-base-baixar-e-testar).
+
 ### Passo 01 - Preparação do Dataset
 Certifique-se de ter baixado o dataset `PubMed_20k_RCT` (ver seção "Fontes dos dados" mais abaixo). O script `util_pubmed.py` processa os originais, enriquece os metadados faltantes (buscando via API do NCBI) e gera os parquets consolidados para o treinamento.
 ```bash

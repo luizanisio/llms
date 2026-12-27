@@ -36,6 +36,11 @@ ali (a partir da raiz `llms/`, ~1 GB):
 ```bash
 python _models/baixar.py --modelo Qwen/Qwen2.5-0.5B-Instruct --pasta _models
 ```
+Para testar o modelo antes de começar (os scripts pedem para escolher um dos modelos da pasta):
+```bash
+python _models/testar.py        # com Transformers, usado no treino
+python _models/testar_vllm.py   # com vLLM, usado na extração
+```
 
 ### 2. Preparação do Dataset
 Diferente de experimentos maiores, os dados do PUIL já vêm pré-processados e encontram-se prontos na pasta `dados/` (ex: `entrada_puil.csv` e `prompt_puil.txt`). Não há necessidade de executar nenhum script complexo de pré-processamento para iniciar os testes.

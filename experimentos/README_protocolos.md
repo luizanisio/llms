@@ -40,7 +40,7 @@ que a matriz de protocolos mede:
 
 | Instanciação | Como a capacidade cresce | Custo de transição | Protocolos |
 | :-- | :-- | :-- | :-- |
-| **Troca de regime** | LoRA ↔ Full FT entre etapas | Alto: merge do adaptador, **recarga do modelo** e requantização | d1–d6, d11, d12, d14, d15 |
+| **Troca de regime** | LoRA ↔ Full FT entre etapas | Alto: merge do adaptador em 16 bits e **recarga do modelo**; nas etapas LoRA em 4 bits, a base em memória volta a NF4 | d1–d6, d11, d12, d14, d15 |
 | **Descongelamento** | Mais blocos ficam treináveis a cada etapa (full 16b) | Nulo em pesos: a transição preserva a função — só muda o que recebe gradiente | d19, d20 |
 | **Gating de LR** | Grupos de camadas entram no otimizador com LR=0 e "acordam" em rampa | Nulo: otimizador nunca reseta; grupos adormecidos já acumulam momentos Adam | d22, d23, d24, d25 |
 
@@ -225,7 +225,7 @@ a sinergia; `d19 ≈ d20` indicaria que o ganho é do escalonamento e o CL é pa
   bits. Cruzamentos entre grupos carregam **{efeito estudado + quantização}** como diferença
   conjunta — por isso existem `d17` (d7 em 16b), `d16` (b segmentado em 16b) e `b16` (b em 16b,
   execução única); o contraste `b` × `b16` dá o fator de correção para os cruzamentos 4b×16b
-  restantes. Na inferência, Summa e SemClinBr requantizam todos os modelos em 4 bits
+  restantes. Na inferência, Summa e SemClinBr quantizam todos os modelos em 4 bits
   ([INFORMACOES_TREINAMENTO.md §1](./INFORMACOES_TREINAMENTO.md#1-precisão-na-inferência-vllm)).
 - **Orçamento.** Em dataset-equivalentes (fração × épocas), os protocolos caem em quatro faixas:
   **4N** (b, b16, b16r8, c, d1–d10, d13, d16–d23, d1a, d1b), **8N** (d14 — warm-up LoRA sobre o
@@ -250,7 +250,9 @@ a sinergia; `d19 ≈ d20` indicaria que o ganho é do escalonamento e o CL é pa
   stream. Registrar como limitação.
 - **Evidência de eficiência.** As comparações leem `training_metrics.jsonl` via
   `pasta_treinamento`: o *spike* de loss em cada fronteira dos segmentados e sua ausência nos
-  fundidos é a evidência primária da Q6, não apenas o score final.
+  fundidos é a evidência primária da Q6, não apenas o score final. Nas fronteiras LoRA→Full dos treinos
+  feitos até o `lb-ds` 0.2.1, o *spike* vem da perda do LoRA, que não era incorporado ao modelo: usar só os
+  retreinos ([INFORMACOES_TREINAMENTO.md §2](./INFORMACOES_TREINAMENTO.md#2-recarga-merge-e-quantização-nos-pipelines-com-troca-de-regime)).
 - **Referência.** No Summa a referência é um professor, não humana: as métricas medem
   concordância com o professor, e o juiz LLM mede qualidade. No PubMed e no SemClinBr o gold é
   humano e concordar com ele é acertar.

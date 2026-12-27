@@ -27,6 +27,8 @@ README são temáticas e têm numeração própria: §6 não é o passo 06.
 | 08 Baseline externo | `08_baseline_clinicalnerpt.py`, `08_baseline_clinicalnerpt.yaml` | §2.2 e §5 |
 
 Os comandos de cada passo estão no [passo a passo geral](../README_PASSO_A_PASSO.md), que trata o 08 como parte da etapa 07.
+O modelo base, `Qwen2.5-7B-Instruct`, precisa estar na máquina antes do passo 02. Veja como
+[baixar e testar o modelo base](../README_PASSO_A_PASSO.md#modelo-base-baixar-e-testar).
 
 ---
 

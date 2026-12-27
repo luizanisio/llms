@@ -65,6 +65,8 @@ lbds-extrair --config 02_summa_235b.yaml
 - **load_format:** bitsandbytes
 - 1xGPU H100
 
+O modelo precisa estar na máquina antes da extração e do treino. Veja como [baixar e testar o modelo base](../README_PASSO_A_PASSO.md#modelo-base-baixar-e-testar).
+
 **Variáveis de Ambiente (opcional):**
 - `HF_TOKEN`
 
